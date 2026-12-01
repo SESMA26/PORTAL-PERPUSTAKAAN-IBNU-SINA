@@ -1,0 +1,4008 @@
+<!DOCTYPE html>
+<html lang="ms" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Portal Perpustakaan Ibnu Sina</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <!-- React 18, ReactDOM 18 & Babel Standalone untuk GitHub Pages tanpa Build Step -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(2, 6, 23, 0.4);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.35);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(245, 158, 11, 0.55);
+    }
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px) translateX(0px); }
+      50% { transform: translateY(-22px) translateX(14px); }
+    }
+    @keyframes floatReverse {
+      0%, 100% { transform: translateY(0px) translateX(0px); }
+      50% { transform: translateY(20px) translateX(-16px); }
+    }
+    @keyframes spinVerySlow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(14px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes bounceCheer {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-6px); }
+    }
+    @keyframes wiggleCheer {
+      0%, 100% { transform: rotate(0deg); }
+      25% { transform: rotate(-8deg); }
+      75% { transform: rotate(8deg); }
+    }
+    @keyframes pulseGlow {
+      0%, 100% { opacity: 0.45; transform: scale(1); }
+      50% { opacity: 0.8; transform: scale(1.08); }
+    }
+    .animate-float-slow { animation: floatSlow 9s ease-in-out infinite; }
+    .animate-float-reverse { animation: floatReverse 11s ease-in-out infinite; }
+    .animate-spin-very-slow { animation: spinVerySlow 45s linear infinite; }
+    .animate-fade-up { animation: fadeUp 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+    .animate-bounce-cheer { animation: bounceCheer 2.6s ease-in-out infinite; }
+    .animate-wiggle-cheer { animation: wiggleCheer 2.2s ease-in-out infinite; }
+    .animate-pulse-glow { animation: pulseGlow 7s ease-in-out infinite; }
+  </style>
+</head>
+<body class="min-h-screen selection:bg-amber-500/30 selection:text-amber-200 overflow-x-hidden">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useMemo, useRef } = React;
+
+    // Pembantu Ikon Lucide untuk persekitaran pelayar statik GitHub Pages
+    function Icon({ name, className = 'w-4 h-4' }) {
+      const ref = useRef(null);
+      useEffect(() => {
+        if (ref.current && window.lucide) {
+          ref.current.innerHTML = `<i data-lucide="${name}" class="${className}"></i>`;
+          window.lucide.createIcons({ root: ref.current });
+        }
+      }, [name, className]);
+      return <span ref={ref} className="inline-flex items-center justify-center shrink-0" />;
+    }
+
+    // ============================================================================
+    // PEMALAR & KONFIGURASI CLOUD GOOGLE APPS SCRIPT
+    // ============================================================================
+    const STORAGE_KEY = 'ibnu_sina_library_ms_v5';
+    const PREF_STORAGE_KEY = 'ibnu_sina_prefs_v1';
+    const PASSKEY_LOCAL_KEY = 'ibnu_sina_passkeys_v1';
+    const APPS_SCRIPT_URL =
+      'https://script.google.com/macros/s/AKfycbzd3wyMvTC8tVzK79XSrJ6M8bUDX50DtkJq0oJ7mxSVcV2J5CRXVd4KBuqZ5qeq2efpKw/exec';
+
+    // ============================================================================
+    // KAMUS TERJEMAHAN 3 BAHASA (BAHASA MELAYU, ENGLISH, MANDARIN)
+    // ============================================================================
+    const TRANSLATIONS = {
+      ms: {
+        portalTitle: 'Portal Perpustakaan Ibnu Sina',
+        schoolSubtitle: 'SM Sains Sultan Mahmud, Kuala Terengganu',
+        welcomeHeadline: 'Selamat Datang ke Portal Perpustakaan Ibnu Sina',
+        welcomeSub: 'Pusat Sumber Digital Bersepadu • Ilmu Pelita Hidup',
+        enterPortal: 'Masuk ke Portal',
+        accessPortal: 'Akses Portal',
+        loginPrompt: 'Pilih peranan dan log masuk menggunakan Nama Penuh serta Nombor Kad Pengenalan tanpa sempang',
+        student: 'Pelajar',
+        teacher: 'Guru',
+        staff: 'Staf',
+        fullName: 'Nama Penuh',
+        fullNamePlaceholder: 'NAMA PENUH SEPERTI KAD PENGENALAN',
+        icNumber: 'No. Kad Pengenalan (Tanpa Sempang)',
+        icPlaceholder: 'CTH: 080512110123 (12 DIGIT)',
+        delimaEmail: 'Emel DELIMa',
+        firstTimeNote: 'Diperlukan untuk pendaftaran kali pertama sahaja.',
+        returningFound: 'Rekod berdaftar ditemui. Terus tekan butang di bawah untuk log masuk.',
+        loginBtnStaff: 'Log Masuk ke Portal Staf',
+        loginBtnMember: 'Log Masuk ke Portal',
+        registerLoginBtn: 'Daftar & Log Masuk',
+        passkeyLogin: 'Log Masuk Dengan Passkey',
+        logout: 'Log Keluar',
+        cloudActive: 'Cloud Aktif',
+        cloudSyncing: 'Menyimpan...',
+        totalTitles: 'Jumlah Judul',
+        totalCopies: 'Jumlah Naskhah',
+        availableShelf: 'Tersedia Di Rak',
+        borrowedOut: 'Sedang Dipinjam',
+        activeHolds: 'Tempahan Aktif',
+        overdueLoans: 'Pinjaman Tertunggak',
+        tabLoans: 'Pinjaman Saya',
+        tabCatalog: 'Katalog Buku',
+        tabHolds: 'Tempahan Saya',
+        tabReports: 'Laporan & Aduan',
+        tabMessages: 'Mesej Staf',
+        tabAccount: 'Akaun & Passkey',
+        tabCirculation: 'Kaunter Pinjaman & Pulang',
+        tabHistory: 'Rekod Sirkulasi',
+        tabInventory: 'Katalog & Inventori',
+        tabMembers: 'Pengurusan Ahli',
+        tabPrefects: 'Pengawas Bertugas',
+        tabStaffReports: 'Aduan Murid',
+        tabStaffMessages: 'Baca Mesej Murid',
+        tabSettings: 'Tetapan Sistem',
+        tabLogs: 'Log Aktiviti',
+        footerCopyright:
+          '© 2025, LEMBAGA PENGAWAS PUSAT SUMBER SM SAINS SULTAN MAHMUD, HAK CIPTA TERPELIHARA DI BAWAH AKTA HAK CIPTA 1987 (AKTA 332)'
+      },
+      en: {
+        portalTitle: 'Ibnu Sina Library Portal',
+        schoolSubtitle: 'SM Sains Sultan Mahmud, Kuala Terengganu',
+        welcomeHeadline: 'Welcome to Ibnu Sina Library Portal',
+        welcomeSub: 'Integrated Digital Resource Center • Knowledge Lights Life',
+        enterPortal: 'Enter Portal',
+        accessPortal: 'Portal Access',
+        loginPrompt: 'Select your role and sign in using your Full Name and 12-digit IC Number without hyphens',
+        student: 'Student',
+        teacher: 'Teacher',
+        staff: 'Staff',
+        fullName: 'Full Name',
+        fullNamePlaceholder: 'FULL NAME AS PER IC',
+        icNumber: 'IC Number (Without Hyphens)',
+        icPlaceholder: 'E.G. 080512110123 (12 DIGITS)',
+        delimaEmail: 'DELIMa Email',
+        firstTimeNote: 'Required for first-time registration only.',
+        returningFound: 'Registered record found. Click below to sign in immediately.',
+        loginBtnStaff: 'Sign In to Staff Portal',
+        loginBtnMember: 'Sign In to Portal',
+        registerLoginBtn: 'Register & Sign In',
+        passkeyLogin: 'Sign In With Passkey',
+        logout: 'Sign Out',
+        cloudActive: 'Cloud Active',
+        cloudSyncing: 'Syncing...',
+        totalTitles: 'Total Titles',
+        totalCopies: 'Total Copies',
+        availableShelf: 'Available on Shelf',
+        borrowedOut: 'Borrowed Out',
+        activeHolds: 'Active Holds',
+        overdueLoans: 'Overdue Loans',
+        tabLoans: 'My Loans',
+        tabCatalog: 'Book Catalog',
+        tabHolds: 'My Holds',
+        tabReports: 'Reports & Issues',
+        tabMessages: 'Message Staff',
+        tabAccount: 'Account & Passkey',
+        tabCirculation: 'Checkout & Check-In',
+        tabHistory: 'Circulation History',
+        tabInventory: 'Catalog & Inventory',
+        tabMembers: 'Member Directory',
+        tabPrefects: 'Duty Prefects',
+        tabStaffReports: 'Student Reports',
+        tabStaffMessages: 'Student Messages',
+        tabSettings: 'System Settings',
+        tabLogs: 'Activity Logs',
+        footerCopyright:
+          '© 2025, IBNU SINA RESOURCE CENTER PREFECT BOARD SM SAINS SULTAN MAHMUD, ALL RIGHTS RESERVED UNDER COPYRIGHT ACT 1987'
+      },
+      zh: {
+        portalTitle: '伊本·西那图书馆门户',
+        schoolSubtitle: '苏丹马慕理科中学 · 瓜拉登嘉楼',
+        welcomeHeadline: '欢迎来到伊本·西那图书馆门户',
+        welcomeSub: '综合数字资源中心 · 知识照亮人生',
+        enterPortal: '进入门户',
+        accessPortal: '门户登录',
+        loginPrompt: '请选择身份，并输入全名及无连字符的12位身份证号码登录',
+        student: '学生',
+        teacher: '教师',
+        staff: '管理员',
+        fullName: '全名',
+        fullNamePlaceholder: '请输入身份证上的全名',
+        icNumber: '身份证号码（无连字符）',
+        icPlaceholder: '例如: 080512110123（12位数字）',
+        delimaEmail: 'DELIMa 电子邮件',
+        firstTimeNote: '仅首次注册时需要填写。',
+        returningFound: '已找到注册记录，请直接点击下方按钮登录。',
+        loginBtnStaff: '登录管理员门户',
+        loginBtnMember: '登录门户',
+        registerLoginBtn: '注册并登录',
+        passkeyLogin: '使用 Passkey 快速登录',
+        logout: '退出登录',
+        cloudActive: '云端已连接',
+        cloudSyncing: '同步中...',
+        totalTitles: '图书总种数',
+        totalCopies: '馆藏总册数',
+        availableShelf: '在架可借',
+        borrowedOut: '已借出',
+        activeHolds: '当前预约',
+        overdueLoans: '逾期未还',
+        tabLoans: '我的借阅',
+        tabCatalog: '图书目录',
+        tabHolds: '我的预约',
+        tabReports: '问题报告',
+        tabMessages: '联系管理员',
+        tabAccount: '账户与 Passkey',
+        tabCirculation: '借书与还书柜台',
+        tabHistory: '流通记录',
+        tabInventory: '编目与馆藏',
+        tabMembers: '会员管理',
+        tabPrefects: '值班图书管理员',
+        tabStaffReports: '学生投诉与报告',
+        tabStaffMessages: '阅读学生消息',
+        tabSettings: '系统设置',
+        tabLogs: '活动日志',
+        footerCopyright:
+          '© 2025, 苏丹马慕理科中学伊本·西那资源中心管理员委员会版权所有'
+      }
+    };
+
+    // ============================================================================
+    // DATA AWAL SISTEM
+    // ============================================================================
+    const INITIAL_DATA = {
+      systemDate: new Date().toISOString().split('T')[0],
+      currentUser: null,
+      settings: {
+        loanDurationDays: 14,
+        dailyFineRate: 0.5,
+        maxRenewals: 2,
+        fineBlockThreshold: 10.0,
+        studentMaxLimit: 5,
+        teacherMaxLimit: 10,
+        systemClosed: false,
+        closedReasonType: 'Kemaskini Sistem',
+        closedCustomReason: '',
+        announcementEnabled: true,
+        announcementText:
+          'Selamat datang ke Portal Perpustakaan Ibnu Sina! Sila pulangkan buku pinjaman sebelum tarikh tamat tempoh.',
+        announcementStyle: 'amber'
+      },
+      staffList: [
+        {
+          id: 'STF-001',
+          identityNumber: '101124110387',
+          name: 'MUHAMMAD AZRI BIN MOHD NAZROL',
+          position: 'Ketua Pustakawan'
+        },
+        {
+          id: 'STF-002',
+          identityNumber: '850412115432',
+          name: 'ENCIK RAHMAN BIN ISMAIL',
+          position: 'Pustakawan Kanan'
+        }
+      ],
+      members: [
+        {
+          id: '1001',
+          identityNumber: '080115110101',
+          name: 'ALICE TAN',
+          email: 'm-1001@moe-dl.edu.my',
+          tier: 'Pelajar',
+          maxLimit: 5,
+          status: 'Aktif',
+          fineBalance: 0.0,
+          joinedDate: '2024-01-15'
+        },
+        {
+          id: '1002',
+          identityNumber: '080310110202',
+          name: 'BOB LIM',
+          email: 'm-1002@moe-dl.edu.my',
+          tier: 'Pelajar',
+          maxLimit: 5,
+          status: 'Aktif',
+          fineBalance: 0.0,
+          joinedDate: '2024-03-10'
+        },
+        {
+          id: '1003',
+          identityNumber: '040512115231',
+          name: 'AHMAD BIN ALI',
+          email: 'm-040512@moe-dl.edu.my',
+          tier: 'Pelajar',
+          maxLimit: 5,
+          status: 'Aktif',
+          fineBalance: 0.0,
+          joinedDate: '2024-05-20'
+        },
+        {
+          id: '1004',
+          identityNumber: '821102115044',
+          name: 'SARAH JENKINS',
+          email: 'g-1004@moe-dl.edu.my',
+          tier: 'Guru',
+          maxLimit: 10,
+          status: 'Aktif',
+          fineBalance: 0.0,
+          joinedDate: '2023-11-02'
+        }
+      ],
+      books: [
+        {
+          id: 'BK-1001',
+          title: 'SEJARAH PERADABAN ISLAM & SAINS',
+          author: 'PROF. DR. IBNU SINA',
+          isbn: '978967001101',
+          category: 'Sejarah & Sains',
+          year: 2024,
+          dewey: '297.09',
+          isReference: false,
+          summary: 'Kajian menyeluruh tentang sumbangan ilmuwan Islam dalam bidang perubatan, astronomi dan falsafah.'
+        },
+        {
+          id: 'BK-1002',
+          title: 'FIZIK KUANTUM UNTUK REMAJA',
+          author: 'DR. AHMAD ZULKIFLI',
+          isbn: '978967001102',
+          category: 'Sains Tulen',
+          year: 2023,
+          dewey: '530.12',
+          isReference: false,
+          summary: 'Pengenalan mudah dan berilustrasi mengenai asas mekanik kuantum untuk pelajar sekolah menengah.'
+        }
+      ],
+      copies: [
+        {
+          id: 'BC-10001-1',
+          bookId: 'BK-1001',
+          location: 'Rak Sejarah • 297.09',
+          status: 'Tersedia',
+          heldForPatronId: null
+        },
+        {
+          id: 'BC-10002-1',
+          bookId: 'BK-1002',
+          location: 'Rak Sains • 530.12',
+          status: 'Tersedia',
+          heldForPatronId: null
+        }
+      ],
+      loans: [],
+      holds: [],
+      passkeys: [],
+      dutyPrefects: [],
+      reports: [],
+      messages: [],
+      logs: [
+        {
+          id: 'LOG-001',
+          timestamp: new Date().toISOString().split('T')[0],
+          type: 'sistem',
+          message: 'Portal Perpustakaan Ibnu Sina sedia digunakan.'
+        }
+      ]
+    };
+
+    // ============================================================================
+    // FUNGSI BANTUAN UMUM
+    // ============================================================================
+    function sanitizeIcNumber(val) {
+      return String(val || '').replace(/[^0-9]/g, '').slice(0, 12);
+    }
+
+    function addDays(dateStr, days) {
+      const date = new Date(dateStr + 'T00:00:00');
+      date.setDate(date.getDate() + days);
+      return date.toISOString().split('T')[0];
+    }
+
+    function diffDays(dateStr1, dateStr2) {
+      const d1 = new Date(dateStr1 + 'T00:00:00');
+      const d2 = new Date(dateStr2 + 'T00:00:00');
+      return Math.floor((d2 - d1) / (1000 * 60 * 60 * 24));
+    }
+
+    function generateId(prefix) {
+      return `${prefix}-${Math.floor(1000 + Math.random() * 9000)}`;
+    }
+
+    function generate4DigitMemberId(existingMembersList) {
+      const usedIds = new Set((existingMembersList || []).map((m) => String(m.id)));
+      let candidate = '';
+      do {
+        candidate = String(Math.floor(1000 + Math.random() * 9000));
+      } while (usedIds.has(candidate));
+      return candidate;
+    }
+
+    function formatMalayDateTime(dateObj, lang = 'ms') {
+      const daysMs = ['Ahad', 'Isnin', 'Selasa', 'Rabu', 'Khamis', 'Jumaat', 'Sabtu'];
+      const monthsMs = [
+        'Januari', 'Februari', 'Mac', 'April', 'Mei', 'Jun',
+        'Julai', 'Ogos', 'September', 'Oktober', 'November', 'Disember'
+      ];
+      const locale = lang === 'zh' ? 'zh-CN' : lang === 'en' ? 'en-US' : 'ms-MY';
+      const dateText =
+        lang === 'ms'
+          ? `${daysMs[dateObj.getDay()]}, ${dateObj.getDate()} ${monthsMs[dateObj.getMonth()]} ${dateObj.getFullYear()}`
+          : dateObj.toLocaleDateString(locale, {
+              weekday: 'long',
+              year: 'numeric',
+              month: 'short',
+              day: 'numeric'
+            });
+      const timeText = dateObj.toLocaleTimeString('en-US', {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: true
+      });
+      return { dateText, timeText };
+    }
+
+    function generateBarcodeBars(text) {
+      const str = String(text || '000000000000');
+      const bars = [2, 1, 2, 1];
+      for (let i = 0; i < str.length; i++) {
+        const code = str.charCodeAt(i);
+        bars.push((code % 3) + 1, ((code >> 2) % 2) + 1, ((code >> 4) % 3) + 1, 1);
+      }
+      bars.push(2, 1, 2);
+      return bars;
+    }
+
+    // ============================================================================
+    // KOMPONEN BARKOD VEKTOR SVG
+    // ============================================================================
+    function BarcodeDisplay({ value }) {
+      const bars = useMemo(() => generateBarcodeBars(value), [value]);
+      let x = 8;
+      const elements = bars.map((w, idx) => {
+        const isBlack = idx % 2 === 0;
+        const rect = isBlack ? (
+          <rect key={idx} x={x} y={4} width={w * 1.6} height={42} fill="#0f172a" />
+        ) : null;
+        x += w * 1.6;
+        return rect;
+      });
+
+      return (
+        <div className="bg-white rounded-xl px-4 py-2.5 flex flex-col items-center justify-center shadow-inner">
+          <svg
+            viewBox={`0 0 ${x + 8} 50`}
+            className="w-full max-w-[260px] h-11"
+            preserveAspectRatio="xMidYMid meet"
+          >
+            {elements}
+          </svg>
+          <span className="font-mono text-xs font-bold tracking-[0.22em] text-slate-900 mt-1">
+            {value}
+          </span>
+        </div>
+      );
+    }
+
+    // ============================================================================
+    // KOMPONEN WALLPAPER CORAK ABSTRAK & ANIMASI CERIA
+    // ============================================================================
+    function AbstractWallpaper({ isDark }) {
+      return (
+        <div className="fixed inset-0 -z-10 overflow-hidden pointer-events-none select-none">
+          <div
+            className={`absolute inset-0 transition-colors duration-700 ${
+              isDark
+                ? 'bg-gradient-to-br from-slate-950 via-[#071124] to-[#0c0a20]'
+                : 'bg-gradient-to-br from-amber-50/90 via-sky-50/90 to-indigo-100/80'
+            }`}
+          />
+          <div
+            className={`absolute -top-24 -left-24 w-[420px] h-[420px] rounded-full blur-[120px] animate-float-slow ${
+              isDark ? 'bg-amber-500/20' : 'bg-amber-400/35'
+            }`}
+          />
+          <div
+            className={`absolute top-1/3 -right-24 w-[460px] h-[460px] rounded-full blur-[130px] animate-float-reverse ${
+              isDark ? 'bg-sky-500/20' : 'bg-sky-400/30'
+            }`}
+          />
+          <div
+            className={`absolute -bottom-28 left-1/4 w-[440px] h-[440px] rounded-full blur-[130px] animate-pulse-glow ${
+              isDark ? 'bg-purple-600/20' : 'bg-pink-400/25'
+            }`}
+          />
+          <svg className="absolute inset-0 w-full h-full opacity-40" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <pattern id="abstract-grid" width="60" height="60" patternUnits="userSpaceOnUse">
+                <circle
+                  cx="30"
+                  cy="30"
+                  r="1.2"
+                  fill={isDark ? 'rgba(251, 191, 36, 0.25)' : 'rgba(217, 119, 6, 0.22)'}
+                />
+              </pattern>
+              <linearGradient id="wave-grad-1" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#f59e0b" stopOpacity="0.18" />
+                <stop offset="50%" stopColor={isDark ? '#38bdf8' : '#0284c7'} stopOpacity="0.14" />
+                <stop offset="100%" stopColor={isDark ? '#a855f7' : '#7c3aed'} stopOpacity="0.16" />
+              </linearGradient>
+            </defs>
+            <rect width="100%" height="100%" fill="url(#abstract-grid)" />
+            <path
+              d="M-100,250 C250,120 450,420 850,240 C1250,60 1550,360 1950,200 L1950,900 L-100,900 Z"
+              fill="url(#wave-grad-1)"
+            />
+            <circle
+              cx="82%"
+              cy="18%"
+              r="150"
+              fill="none"
+              stroke={isDark ? 'rgba(251,191,36,0.12)' : 'rgba(217,119,6,0.15)'}
+              strokeWidth="1.5"
+              strokeDasharray="8 8"
+              className="origin-center animate-spin-very-slow"
+            />
+            <circle
+              cx="14%"
+              cy="78%"
+              r="190"
+              fill="none"
+              stroke={isDark ? 'rgba(56,189,248,0.12)' : 'rgba(2,132,199,0.15)'}
+              strokeWidth="1.5"
+              strokeDasharray="12 10"
+              className="origin-center animate-spin-very-slow"
+            />
+          </svg>
+          <div className="absolute top-[18%] left-[12%] w-2.5 h-2.5 rounded-full bg-amber-400/60 animate-bounce-cheer" />
+          <div className="absolute top-[28%] right-[16%] w-3 h-3 rotate-45 bg-sky-400/50 animate-float-slow" />
+          <div className="absolute bottom-[22%] left-[24%] w-2.5 h-2.5 rounded-full bg-emerald-400/50 animate-float-reverse" />
+          <div className="absolute bottom-[30%] right-[22%] w-3 h-3 rounded-full bg-pink-400/50 animate-bounce-cheer" />
+        </div>
+      );
+    }
+
+    // ============================================================================
+    // KOMPONEN BANNER PENGUMUMAN CERIA
+    // ============================================================================
+    function AnnouncementBanner({ settings, isDark }) {
+      if (!settings?.announcementEnabled || !settings?.announcementText?.trim()) return null;
+
+      const styleMap = {
+        amber: isDark
+          ? 'from-amber-500/25 via-orange-500/20 to-amber-500/25 border-amber-400/40 text-amber-100'
+          : 'from-amber-200/80 via-orange-100/90 to-amber-200/80 border-amber-400/60 text-amber-950',
+        sky: isDark
+          ? 'from-sky-500/25 via-indigo-500/20 to-sky-500/25 border-sky-400/40 text-sky-100'
+          : 'from-sky-200/80 via-indigo-100/90 to-sky-200/80 border-sky-400/60 text-sky-950',
+        emerald: isDark
+          ? 'from-emerald-500/25 via-teal-500/20 to-emerald-500/25 border-emerald-400/40 text-emerald-100'
+          : 'from-emerald-200/80 via-teal-100/90 to-emerald-200/80 border-emerald-400/60 text-emerald-950',
+        rose: isDark
+          ? 'from-rose-500/25 via-pink-500/20 to-rose-500/25 border-rose-400/40 text-rose-100'
+          : 'from-rose-200/80 via-pink-100/90 to-rose-200/80 border-rose-400/60 text-rose-950'
+      };
+
+      const chosen = styleMap[settings.announcementStyle] || styleMap.amber;
+
+      return (
+        <div
+          className={`relative overflow-hidden rounded-2xl border bg-gradient-to-r ${chosen} backdrop-blur-xl px-4 py-3 shadow-lg animate-fade-up`}
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-xl bg-white/20 flex items-center justify-center shrink-0 animate-wiggle-cheer">
+              <Icon name="megaphone" className="w-4 h-4" />
+            </div>
+            <div className="flex-1 text-xs sm:text-sm font-semibold leading-snug">
+              {settings.announcementText}
+            </div>
+            <Icon name="sparkles" className="w-4 h-4 opacity-75 shrink-0 animate-pulse" />
+          </div>
+        </div>
+      );
+    }
+
+    // ============================================================================
+    // KOMPONEN SKRIN SAMBUTAN BERANIMASI (WELCOME ANIMATION)
+    // ============================================================================
+    function WelcomeScreen({ t, isDark, lang, setLang, setTheme, onEnter }) {
+      useEffect(() => {
+        const timer = setTimeout(() => {
+          onEnter();
+        }, 3200);
+        return () => clearTimeout(timer);
+      }, [onEnter]);
+
+      return (
+        <div className="min-h-screen flex flex-col justify-between p-5 sm:p-8 relative">
+          <div className="flex justify-end items-center gap-2 z-10">
+            <div
+              className={`flex items-center gap-1 p-1 rounded-xl border backdrop-blur-xl ${
+                isDark ? 'bg-slate-900/50 border-white/10' : 'bg-white/60 border-slate-300/60'
+              }`}
+            >
+              {[
+                { code: 'ms', label: 'BM' },
+                { code: 'en', label: 'EN' },
+                { code: 'zh', label: '中文' }
+              ].map((item) => (
+                <button
+                  key={item.code}
+                  type="button"
+                  onClick={() => setLang(item.code)}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${
+                    lang === item.code
+                      ? 'bg-amber-500 text-slate-950 shadow'
+                      : isDark
+                      ? 'text-slate-300 hover:text-white'
+                      : 'text-slate-700 hover:text-slate-950'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setTheme(isDark ? 'light' : 'dark')}
+              className={`p-2 rounded-xl border backdrop-blur-xl transition-all ${
+                isDark
+                  ? 'bg-slate-900/50 border-white/10 text-amber-300 hover:bg-slate-800/70'
+                  : 'bg-white/60 border-slate-300/60 text-slate-800 hover:bg-white'
+              }`}
+              title={isDark ? 'Light Mode' : 'Dark Mode'}
+            >
+              <Icon name={isDark ? 'sun' : 'moon'} className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="flex-1 flex items-center justify-center">
+            <div
+              className={`max-w-xl w-full rounded-[2rem] border p-8 sm:p-12 text-center backdrop-blur-2xl shadow-2xl animate-fade-up ${
+                isDark
+                  ? 'bg-slate-900/45 border-white/15 shadow-amber-500/10'
+                  : 'bg-white/65 border-white/80 shadow-indigo-500/10'
+              }`}
+            >
+              <div className="relative w-20 h-20 mx-auto mb-6">
+                <div className="absolute inset-0 rounded-3xl bg-gradient-to-tr from-amber-500 to-orange-500 blur-lg opacity-60 animate-pulse" />
+                <div className="relative w-20 h-20 rounded-3xl bg-gradient-to-br from-amber-400 via-amber-500 to-orange-600 flex items-center justify-center shadow-xl animate-bounce-cheer">
+                  <Icon name="library" className="w-10 h-10 text-slate-950" />
+                </div>
+              </div>
+
+              <span
+                className={`inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-bold border mb-4 ${
+                  isDark
+                    ? 'bg-amber-500/15 border-amber-400/30 text-amber-300'
+                    : 'bg-amber-500/20 border-amber-500/40 text-amber-900'
+                }`}
+              >
+                <Icon name="sparkles" className="w-3.5 h-3.5 animate-spin-very-slow" />
+                <span>{t.schoolSubtitle}</span>
+              </span>
+
+              <h1
+                className={`text-2xl sm:text-4xl font-extrabold tracking-tight leading-tight ${
+                  isDark ? 'text-white' : 'text-slate-900'
+                }`}
+              >
+                {t.welcomeHeadline}
+              </h1>
+
+              <p
+                className={`text-sm sm:text-base mt-3 font-medium ${
+                  isDark ? 'text-slate-300' : 'text-slate-600'
+                }`}
+              >
+                {t.welcomeSub}
+              </p>
+
+              <div className="mt-8 flex justify-center">
+                <button
+                  type="button"
+                  onClick={onEnter}
+                  className="group inline-flex items-center gap-2.5 px-7 py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-amber-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-extrabold text-sm shadow-xl shadow-amber-500/25 transition-all hover:scale-105"
+                >
+                  <span>{t.enterPortal}</span>
+                  <Icon name="arrow-right" className="w-4 h-4 transition-transform group-hover:translate-x-1" />
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="text-center text-[11px] opacity-60">{t.footerCopyright}</div>
+        </div>
+      );
+    }
+
+    // ============================================================================
+    // KOMPONEN UTAMA APLIKASI
+    // ============================================================================
+    function App() {
+      const [prefs, setPrefs] = useState(() => {
+        try {
+          const saved = JSON.parse(localStorage.getItem(PREF_STORAGE_KEY) || '{}');
+          return {
+            theme: saved.theme === 'light' ? 'light' : 'dark',
+            lang: ['ms', 'en', 'zh'].includes(saved.lang) ? saved.lang : 'ms'
+          };
+        } catch {
+          return { theme: 'dark', lang: 'ms' };
+        }
+      });
+
+      const isDark = prefs.theme === 'dark';
+      const t = TRANSLATIONS[prefs.lang] || TRANSLATIONS.ms;
+
+      const setLang = (lang) => {
+        setPrefs((prev) => {
+          const next = { ...prev, lang };
+          localStorage.setItem(PREF_STORAGE_KEY, JSON.stringify(next));
+          return next;
+        });
+      };
+
+      const setTheme = (theme) => {
+        setPrefs((prev) => {
+          const next = { ...prev, theme };
+          localStorage.setItem(PREF_STORAGE_KEY, JSON.stringify(next));
+          return next;
+        });
+      };
+
+      const [showWelcome, setShowWelcome] = useState(true);
+
+      const [state, setState] = useState(() => {
+        try {
+          const saved = localStorage.getItem(STORAGE_KEY);
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            return {
+              ...INITIAL_DATA,
+              ...parsed,
+              settings: { ...INITIAL_DATA.settings, ...(parsed.settings || {}) },
+              staffList: Array.isArray(parsed.staffList) ? parsed.staffList : INITIAL_DATA.staffList,
+              members: Array.isArray(parsed.members) ? parsed.members : INITIAL_DATA.members,
+              books: Array.isArray(parsed.books) ? parsed.books : INITIAL_DATA.books,
+              copies: Array.isArray(parsed.copies) ? parsed.copies : INITIAL_DATA.copies,
+              loans: Array.isArray(parsed.loans) ? parsed.loans : [],
+              holds: Array.isArray(parsed.holds) ? parsed.holds : [],
+              dutyPrefects: Array.isArray(parsed.dutyPrefects) ? parsed.dutyPrefects : [],
+              reports: Array.isArray(parsed.reports) ? parsed.reports : [],
+              messages: Array.isArray(parsed.messages) ? parsed.messages : [],
+              logs: Array.isArray(parsed.logs) ? parsed.logs : INITIAL_DATA.logs
+            };
+          }
+        } catch (e) {
+          console.error('Gagal memuatkan storan setempat:', e);
+        }
+        return INITIAL_DATA;
+      });
+
+      const [nowDate, setNowDate] = useState(() => new Date());
+      useEffect(() => {
+        const timer = setInterval(() => setNowDate(new Date()), 1000);
+        return () => clearInterval(timer);
+      }, []);
+      const { dateText, timeText } = formatMalayDateTime(nowDate, prefs.lang);
+
+      // Penyelarasan Penuh Cloud (Google Apps Script)
+      const [cloudSyncing, setCloudSyncing] = useState(false);
+      const isInitialMount = useRef(true);
+      const skipNextPush = useRef(false);
+
+      const pushToCloud = async (dataToSave) => {
+        if (!APPS_SCRIPT_URL) return;
+        setCloudSyncing(true);
+        try {
+          const { currentUser, ...persistentData } = dataToSave;
+          await fetch(APPS_SCRIPT_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action: 'save', data: persistentData })
+          });
+        } catch (e) {
+          console.warn('Segerak Cloud luar talian:', e);
+        } finally {
+          setCloudSyncing(false);
+        }
+      };
+
+      const fetchFromCloud = async (silent = true) => {
+        if (!APPS_SCRIPT_URL) return;
+        try {
+          const res = await fetch(APPS_SCRIPT_URL);
+          const result = await res.json();
+          if (result.status === 'success' && result.data) {
+            skipNextPush.current = true;
+            setState((prev) => ({
+              ...prev,
+              ...result.data,
+              settings: { ...INITIAL_DATA.settings, ...(result.data.settings || {}) },
+              dutyPrefects: Array.isArray(result.data.dutyPrefects)
+                ? result.data.dutyPrefects
+                : prev.dutyPrefects,
+              reports: Array.isArray(result.data.reports) ? result.data.reports : prev.reports,
+              messages: Array.isArray(result.data.messages) ? result.data.messages : prev.messages,
+              currentUser: prev.currentUser
+            }));
+            if (!silent) notify('Data berjaya diselaraskan dari Cloud!');
+          }
+        } catch (e) {
+          console.warn('Gagal menarik data dari Cloud:', e);
+        }
+      };
+
+      useEffect(() => {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {
+          console.error(e);
+        }
+        if (isInitialMount.current) {
+          isInitialMount.current = false;
+          fetchFromCloud(true);
+          return;
+        }
+        if (skipNextPush.current) {
+          skipNextPush.current = false;
+          return;
+        }
+        const timer = setTimeout(() => {
+          pushToCloud(state);
+        }, 500);
+        return () => clearTimeout(timer);
+      }, [state]);
+
+      useEffect(() => {
+        const interval = setInterval(() => {
+          fetchFromCloud(true);
+        }, 20000);
+        return () => clearInterval(interval);
+      }, []);
+
+      // Toast Pemberitahuan
+      const [toasts, setToasts] = useState([]);
+      const notify = (message, type = 'success') => {
+        const id = Date.now() + Math.random();
+        setToasts((prev) => [...prev, { id, message, type }]);
+        setTimeout(() => {
+          setToasts((prev) => prev.filter((item) => item.id !== id));
+        }, 4200);
+      };
+
+      // Borang Log Masuk
+      const [loginRole, setLoginRole] = useState('student');
+      const [loginName, setLoginName] = useState('');
+      const [loginIdentity, setLoginIdentity] = useState('');
+      const [loginEmail, setLoginEmail] = useState('');
+      const [loginError, setLoginError] = useState('');
+
+      // Tab & Kawalan Papan Pemuka
+      const [activeTab, setActiveTab] = useState('loans');
+      const [catalogSearch, setCatalogSearch] = useState('');
+      const [checkoutPatronId, setCheckoutPatronId] = useState('1001');
+      const [checkoutCopyId, setCheckoutCopyId] = useState('');
+      const [checkinCopyId, setCheckinCopyId] = useState('');
+      const [checkinDamaged, setCheckinDamaged] = useState(false);
+
+      // Modal
+      const [activeModal, setActiveModal] = useState(null);
+      const [selectedBookId, setSelectedBookId] = useState(null);
+      const [selectedMemberId, setSelectedMemberId] = useState(null);
+      const [passkeyPendingAction, setPasskeyPendingAction] = useState(null);
+      const [passkeyPinInput, setPasskeyPinInput] = useState('');
+      const [csvImportText, setCsvImportText] = useState('');
+
+      // Laporan Murid & Mesej Dua Hala
+      const [reportCategory, setReportCategory] = useState('Masalah Buku / Rosak');
+      const [reportSubject, setReportSubject] = useState('');
+      const [reportDetails, setReportDetails] = useState('');
+      const [chatInput, setChatInput] = useState('');
+      const [selectedChatPatronId, setSelectedChatPatronId] = useState('');
+      const [staffReplyText, setStaffReplyText] = useState('');
+
+      // Pengawas Bertugas (Nama & Kelas sahaja)
+      const [prefectName, setPrefectName] = useState('');
+      const [prefectClass, setPrefectClass] = useState('');
+
+      const activeSettings = useMemo(() => {
+        const s = state.settings || {};
+        return {
+          loanDurationDays: Math.max(1, Number(s.loanDurationDays) || 14),
+          dailyFineRate: Math.max(0, s.dailyFineRate !== undefined ? Number(s.dailyFineRate) : 0.5),
+          maxRenewals: Math.max(0, Number(s.maxRenewals) || 2),
+          fineBlockThreshold: Math.max(1, Number(s.fineBlockThreshold) || 10.0),
+          studentMaxLimit: Math.max(1, Number(s.studentMaxLimit) || 5),
+          teacherMaxLimit: Math.max(1, Number(s.teacherMaxLimit) || 10)
+        };
+      }, [state.settings]);
+
+      const closedReasonMessage = useMemo(() => {
+        if (!state.settings?.systemClosed) return '';
+        if (
+          state.settings.closedReasonType === 'Lain-lain Sebab' &&
+          state.settings.closedCustomReason?.trim()
+        ) {
+          return state.settings.closedCustomReason.trim();
+        }
+        return state.settings.closedReasonType || 'Ditutup Sementara';
+      }, [state.settings]);
+
+      const isReturningUser = useMemo(() => {
+        if (loginRole !== 'student' && loginRole !== 'teacher') return false;
+        if (!loginIdentity) return false;
+        return state.members.some((m) => sanitizeIcNumber(m.identityNumber) === loginIdentity);
+      }, [loginRole, loginIdentity, state.members]);
+
+      const enrichedLoans = useMemo(() => {
+        return (state.loans || []).map((loan) => {
+          const book = state.books.find((b) => b.id === loan.bookId);
+          const patron = state.members.find((m) => m.id === loan.patronId);
+          const isReturned = loan.status === 'Dipulangkan';
+          const overdueDays = isReturned
+            ? Math.max(0, diffDays(loan.dueDate, loan.returnDate))
+            : Math.max(0, diffDays(loan.dueDate, state.systemDate));
+          const accruedFine = isReturned
+            ? Number(loan.fineAmount || 0)
+            : Number((overdueDays * activeSettings.dailyFineRate).toFixed(2));
+          const effectiveStatus = isReturned
+            ? 'Dipulangkan'
+            : overdueDays > 0
+            ? 'Tertunggak'
+            : 'Aktif';
+
+          return {
+            ...loan,
+            bookTitle: book?.title || 'BUKU TIDAK DIKETAHUI',
+            bookAuthor: book?.author || 'PENGARANG TIDAK DIKETAHUI',
+            patronName: patron?.name || 'AHLI TIDAK DIKETAHUI',
+            overdueDays,
+            accruedFine,
+            effectiveStatus
+          };
+        });
+      }, [state.loans, state.books, state.members, state.systemDate, activeSettings.dailyFineRate]);
+
+      // Senarai unik murid yang menghantar mesej untuk Portal Staf (mesti berada sebelum early return)
+      const messageThreads = useMemo(() => {
+        const map = new Map();
+        (state.messages || []).forEach((m) => {
+          const existing = map.get(m.patronId) || {
+            patronId: m.patronId,
+            patronName: m.patronName,
+            unread: 0,
+            lastMessage: m
+          };
+          if (m.senderRole !== 'librarian' && !m.readByStaff) existing.unread += 1;
+          existing.lastMessage = m;
+          map.set(m.patronId, existing);
+        });
+        return Array.from(map.values());
+      }, [state.messages]);
+
+      // ============================================================================
+      // PENGURUSAN PASSKEY
+      // ============================================================================
+      const getAllPasskeys = () => {
+        try {
+          const local = JSON.parse(localStorage.getItem(PASSKEY_LOCAL_KEY) || '[]');
+          return Array.isArray(local) ? local : [];
+        } catch {
+          return [];
+        }
+      };
+
+      const savePasskeyRecord = (record) => {
+        const list = getAllPasskeys().filter(
+          (p) => !(p.role === record.role && p.identityNumber === record.identityNumber)
+        );
+        list.push(record);
+        localStorage.setItem(PASSKEY_LOCAL_KEY, JSON.stringify(list));
+        setState((prev) => ({ ...prev, passkeys: list }));
+      };
+
+      const removePasskeyRecord = (role, identityNumber) => {
+        const list = getAllPasskeys().filter(
+          (p) => !(p.role === role && p.identityNumber === identityNumber)
+        );
+        localStorage.setItem(PASSKEY_LOCAL_KEY, JSON.stringify(list));
+        setState((prev) => ({ ...prev, passkeys: list }));
+        notify('Passkey berjaya dipadam.');
+      };
+
+      const handleRegisterPasskey = () => {
+        if (!state.currentUser) return;
+        setPasskeyPendingAction({ type: 'register', user: state.currentUser });
+        setPasskeyPinInput('');
+        setActiveModal('passkeyPin');
+      };
+
+      const handleLoginWithPasskey = () => {
+        if ((loginRole === 'student' || loginRole === 'teacher') && state.settings?.systemClosed) {
+          setLoginError(`Sistem ditutup sementara: ${closedReasonMessage}`);
+          return;
+        }
+        const rolePasskeys = getAllPasskeys().filter((p) => p.role === loginRole);
+        if (rolePasskeys.length === 0) {
+          setLoginError(
+            'Tiada Passkey didaftarkan untuk peranan ini pada peranti ini. Sila log masuk secara biasa dan daftar Passkey.'
+          );
+          return;
+        }
+        const target = rolePasskeys[rolePasskeys.length - 1];
+        setPasskeyPendingAction({ type: 'login', record: target });
+        setPasskeyPinInput('');
+        setActiveModal('passkeyPin');
+      };
+
+      const completePasskeyLogin = (record) => {
+        if (record.role === 'librarian') {
+          const staff = state.staffList.find(
+            (s) => sanitizeIcNumber(s.identityNumber) === sanitizeIcNumber(record.identityNumber)
+          );
+          if (!staff) {
+            setLoginError('Rekod staf bagi Passkey ini tidak lagi aktif.');
+            return;
+          }
+          setState((prev) => ({
+            ...prev,
+            currentUser: {
+              role: 'librarian',
+              id: staff.id,
+              name: staff.name,
+              identityNumber: sanitizeIcNumber(staff.identityNumber)
+            },
+            logs: [
+              {
+                id: generateId('LOG'),
+                timestamp: prev.systemDate,
+                type: 'sistem',
+                message: `Log Masuk Passkey Staf: ${staff.name}`
+              },
+              ...prev.logs
+            ]
+          }));
+          setActiveTab('circulation');
+          notify(`Selamat bertugas, ${staff.name}!`);
+        } else {
+          const member = state.members.find(
+            (m) => sanitizeIcNumber(m.identityNumber) === sanitizeIcNumber(record.identityNumber)
+          );
+          if (!member) {
+            setLoginError('Rekod ahli bagi Passkey ini tidak lagi aktif.');
+            return;
+          }
+          setState((prev) => ({
+            ...prev,
+            currentUser: {
+              role: member.tier === 'Guru' ? 'teacher' : 'student',
+              id: member.id,
+              name: member.name,
+              identityNumber: sanitizeIcNumber(member.identityNumber),
+              email: member.email
+            },
+            logs: [
+              {
+                id: generateId('LOG'),
+                timestamp: prev.systemDate,
+                type: 'sistem',
+                message: `Log Masuk Passkey Ahli: ${member.name}`
+              },
+              ...prev.logs
+            ]
+          }));
+          setActiveTab('loans');
+          notify(`Selamat kembali, ${member.name}!`);
+        }
+      };
+
+      // ============================================================================
+      // PENGESAHAN LOG MASUK & LOG KELUAR
+      // ============================================================================
+      const handleLoginSubmit = (e) => {
+        e.preventDefault();
+        setLoginError('');
+
+        const trimmedName = loginName.trim().toUpperCase();
+        const cleanIc = sanitizeIcNumber(loginIdentity);
+        const trimmedEmail = loginEmail.trim().toLowerCase();
+
+        if (!trimmedName || cleanIc.length < 6) {
+          setLoginError('Sila masukkan Nama Penuh dan Nombor Kad Pengenalan (nombor sahaja tanpa sempang).');
+          return;
+        }
+
+        if (loginRole === 'student' || loginRole === 'teacher') {
+          if (state.settings?.systemClosed) {
+            setLoginError(`Akses Portal ditutup sementara (${closedReasonMessage}).`);
+            return;
+          }
+
+          const isTeacherRole = loginRole === 'teacher';
+          const tierLabel = isTeacherRole ? 'Guru' : 'Pelajar';
+          const maxLimitVal = isTeacherRole
+            ? activeSettings.teacherMaxLimit
+            : activeSettings.studentMaxLimit;
+
+          const existingIdx = state.members.findIndex(
+            (m) => sanitizeIcNumber(m.identityNumber) === cleanIc
+          );
+
+          if (existingIdx !== -1) {
+            const existing = state.members[existingIdx];
+            const updatedMembers = [...state.members];
+            updatedMembers[existingIdx] = {
+              ...existing,
+              name: trimmedName,
+              identityNumber: cleanIc,
+              tier: tierLabel,
+              maxLimit: maxLimitVal
+            };
+            setState((prev) => ({
+              ...prev,
+              members: updatedMembers,
+              currentUser: {
+                role: isTeacherRole ? 'teacher' : 'student',
+                id: existing.id,
+                name: trimmedName,
+                identityNumber: cleanIc,
+                email: existing.email
+              },
+              logs: [
+                {
+                  id: generateId('LOG'),
+                  timestamp: prev.systemDate,
+                  type: 'sistem',
+                  message: `Log Masuk ${tierLabel}: ${trimmedName} (${cleanIc}).`
+                },
+                ...prev.logs
+              ]
+            }));
+            notify(`SELAMAT KEMBALI, ${trimmedName}!`);
+          } else {
+            if (!trimmedEmail) {
+              setLoginError('Pendaftaran kali pertama: Sila masukkan Emel DELIMa anda.');
+              return;
+            }
+            const newMemberId = generate4DigitMemberId(state.members);
+            const newMember = {
+              id: newMemberId,
+              identityNumber: cleanIc,
+              name: trimmedName,
+              email: trimmedEmail,
+              tier: tierLabel,
+              maxLimit: maxLimitVal,
+              status: 'Aktif',
+              fineBalance: 0.0,
+              joinedDate: state.systemDate
+            };
+            setState((prev) => ({
+              ...prev,
+              members: [...prev.members, newMember],
+              currentUser: {
+                role: isTeacherRole ? 'teacher' : 'student',
+                id: newMember.id,
+                name: newMember.name,
+                identityNumber: newMember.identityNumber,
+                email: newMember.email
+              },
+              logs: [
+                {
+                  id: generateId('LOG'),
+                  timestamp: prev.systemDate,
+                  type: 'sistem',
+                  message: `Pendaftaran Baharu (${tierLabel}): ${trimmedName} (Kad: ${newMemberId}).`
+                },
+                ...prev.logs
+              ]
+            }));
+            notify(`AKAUN BERJAYA DIDAFTARKAN! NO. KAD AHLI: ${newMemberId}`);
+          }
+          setActiveTab('loans');
+        } else {
+          const matchedStaff = state.staffList.find(
+            (s) => sanitizeIcNumber(s.identityNumber) === cleanIc
+          );
+          if (!matchedStaff) {
+            setLoginError('Nombor Kad Pengenalan Staf tidak ditemui dalam sistem.');
+            return;
+          }
+          setState((prev) => ({
+            ...prev,
+            currentUser: {
+              role: 'librarian',
+              id: matchedStaff.id,
+              name: trimmedName,
+              identityNumber: cleanIc
+            },
+            logs: [
+              {
+                id: generateId('LOG'),
+                timestamp: prev.systemDate,
+                type: 'sistem',
+                message: `Log Masuk Staf: ${trimmedName} (${cleanIc}).`
+              },
+              ...prev.logs
+            ]
+          }));
+          setActiveTab('circulation');
+          notify(`SELAMAT BERTUGAS, ${trimmedName}!`);
+        }
+
+        setLoginName('');
+        setLoginIdentity('');
+        setLoginEmail('');
+      };
+
+      const handleLogout = () => {
+        setState((prev) => ({ ...prev, currentUser: null }));
+        setLoginError('');
+        notify('Anda telah berjaya log keluar.');
+      };
+
+      // ============================================================================
+      // FUNGSI SIRKULASI, TEMPAHAN, LAPORAN & MESEJ
+      // ============================================================================
+      const validateCheckoutEligibility = (patron, copyId) => {
+        if (!patron) return { valid: false, reason: 'Sila pilih rekod ahli yang sah.' };
+        if (patron.status !== 'Aktif') {
+          return { valid: false, reason: `Akaun ahli berstatus ${patron.status}. Peminjaman disekat.` };
+        }
+        const activePatronLoans = enrichedLoans.filter(
+          (l) => l.patronId === patron.id && l.effectiveStatus !== 'Dipulangkan'
+        );
+        const liveOverdueFines = activePatronLoans.reduce((sum, l) => sum + l.accruedFine, 0);
+        const totalExposure = Number(patron.fineBalance || 0) + liveOverdueFines;
+
+        if (totalExposure >= activeSettings.fineBlockThreshold) {
+          return {
+            valid: false,
+            reason: `Jumlah denda (RM ${totalExposure.toFixed(2)}) melebihi had sekatan RM ${activeSettings.fineBlockThreshold.toFixed(2)}.`
+          };
+        }
+        const limit =
+          patron.tier === 'Guru' ? activeSettings.teacherMaxLimit : activeSettings.studentMaxLimit;
+        if (activePatronLoans.length >= limit) {
+          return {
+            valid: false,
+            reason: `Had pinjaman maksimum tercapai (${activePatronLoans.length}/${limit} buku).`
+          };
+        }
+        if (!copyId || !copyId.trim()) {
+          return { valid: false, reason: 'Sila pilih atau imbas kod bar naskhah buku.' };
+        }
+        const copy = state.copies.find((c) => c.id.toLowerCase() === copyId.trim().toLowerCase());
+        if (!copy) return { valid: false, reason: `Kod bar "${copyId}" tidak ditemui dalam inventori.` };
+        const book = state.books.find((b) => b.id === copy.bookId);
+        if (book?.isReference) {
+          return { valid: false, reason: `"${book.title}" adalah bahan Rujukan Sahaja.` };
+        }
+        if (copy.status === 'Dipinjam') {
+          return { valid: false, reason: `Naskhah ${copy.id} sedang dipinjam oleh ahli lain.` };
+        }
+        if (copy.status === 'Rosak' || copy.status === 'Hilang') {
+          return { valid: false, reason: `Naskhah ${copy.id} berstatus ${copy.status}.` };
+        }
+        return { valid: true, copy, book };
+      };
+
+      const handleCheckout = () => {
+        const patron = state.members.find((m) => m.id === checkoutPatronId);
+        const check = validateCheckoutEligibility(patron, checkoutCopyId);
+        if (!check.valid) {
+          notify(check.reason, 'error');
+          return;
+        }
+        const { copy, book } = check;
+        const dueDate = addDays(state.systemDate, activeSettings.loanDurationDays);
+
+        setState((prev) => ({
+          ...prev,
+          loans: [
+            {
+              id: generateId('LN'),
+              copyId: copy.id,
+              bookId: book.id,
+              patronId: patron.id,
+              issueDate: prev.systemDate,
+              dueDate,
+              returnDate: null,
+              renewals: 0,
+              status: 'Aktif',
+              fineAmount: 0
+            },
+            ...prev.loans
+          ],
+          copies: prev.copies.map((c) =>
+            c.id === copy.id ? { ...c, status: 'Dipinjam', heldForPatronId: null } : c
+          ),
+          holds: prev.holds.map((h) =>
+            h.bookId === book.id && h.patronId === patron.id && h.status === 'Sedia Diambil'
+              ? { ...h, status: 'Selesai' }
+              : h
+          ),
+          logs: [
+            {
+              id: generateId('LOG'),
+              timestamp: prev.systemDate,
+              type: 'pinjaman',
+              message: `Pinjaman: "${book.title}" (${copy.id}) kepada ${patron.name}. Pulang: ${dueDate}.`
+            },
+            ...prev.logs
+          ]
+        }));
+
+        setCheckoutCopyId('');
+        notify(`Berjaya pinjam "${book.title}" kepada ${patron.name} (Pulang: ${dueDate}).`);
+      };
+
+      const handleCheckin = (targetCopyId = checkinCopyId, isDamaged = checkinDamaged) => {
+        if (!targetCopyId || !targetCopyId.trim()) {
+          notify('Sila masukkan atau pilih kod bar buku yang dipulangkan.', 'error');
+          return;
+        }
+        const copy = state.copies.find((c) => c.id.toLowerCase() === targetCopyId.trim().toLowerCase());
+        if (!copy) {
+          notify(`Naskhah "${targetCopyId}" tidak ditemui dalam inventori.`, 'error');
+          return;
+        }
+        const activeLoan = state.loans.find((l) => l.copyId === copy.id && l.status !== 'Dipulangkan');
+        const book = state.books.find((b) => b.id === copy.bookId);
+        if (!activeLoan && copy.status === 'Tersedia') {
+          notify(`Naskhah ${copy.id} sudah berstatus Tersedia di rak.`, 'error');
+          return;
+        }
+
+        let fineCharged = 0;
+        const damageFee = isDamaged ? 15.0 : 0;
+        if (activeLoan) {
+          const overdueDays = Math.max(0, diffDays(activeLoan.dueDate, state.systemDate));
+          fineCharged = Number((overdueDays * activeSettings.dailyFineRate).toFixed(2));
+        }
+        const totalPenalty = fineCharged + damageFee;
+
+        let nextStatus = isDamaged ? 'Rosak' : 'Tersedia';
+        let heldForPatronId = null;
+        const nextHold = !isDamaged
+          ? state.holds.find((h) => h.bookId === copy.bookId && h.status === 'Menunggu')
+          : null;
+
+        if (nextHold) {
+          nextStatus = 'Ditempah';
+          heldForPatronId = nextHold.patronId;
+        }
+
+        setState((prev) => ({
+          ...prev,
+          loans: activeLoan
+            ? prev.loans.map((l) =>
+                l.id === activeLoan.id
+                  ? {
+                      ...l,
+                      returnDate: prev.systemDate,
+                      status: 'Dipulangkan',
+                      fineAmount: totalPenalty
+                    }
+                  : l
+              )
+            : prev.loans,
+          members:
+            activeLoan && totalPenalty > 0
+              ? prev.members.map((m) =>
+                  m.id === activeLoan.patronId
+                    ? { ...m, fineBalance: Number((Number(m.fineBalance || 0) + totalPenalty).toFixed(2)) }
+                    : m
+                )
+              : prev.members,
+          holds: nextHold
+            ? prev.holds.map((h) =>
+                h.id === nextHold.id
+                  ? {
+                      ...h,
+                      status: 'Sedia Diambil',
+                      assignedCopyId: copy.id,
+                      expiryDate: addDays(prev.systemDate, 2)
+                    }
+                  : h
+              )
+            : prev.holds,
+          copies: prev.copies.map((c) =>
+            c.id === copy.id ? { ...c, status: nextStatus, heldForPatronId } : c
+          ),
+          logs: [
+            {
+              id: generateId('LOG'),
+              timestamp: prev.systemDate,
+              type: 'pemulangan',
+              message: `Pemulangan: "${book?.title}" (${copy.id}) → ${nextStatus}.`
+            },
+            ...prev.logs
+          ]
+        }));
+
+        setCheckinCopyId('');
+        setCheckinDamaged(false);
+        notify(`"${book?.title}" berjaya dipulangkan → ${nextStatus}.`);
+      };
+
+      const handleRenewLoan = (loanId) => {
+        const loan = enrichedLoans.find((l) => l.id === loanId);
+        if (!loan) return;
+        if (loan.effectiveStatus === 'Tertunggak') {
+          notify('Buku yang tertunggak tidak boleh diperbaharui.', 'error');
+          return;
+        }
+        if (loan.renewals >= activeSettings.maxRenewals) {
+          notify(`Had maksimum pembaharuan (${activeSettings.maxRenewals}) telah dicapai.`, 'error');
+          return;
+        }
+        const newDueDate = addDays(loan.dueDate, activeSettings.loanDurationDays);
+        setState((prev) => ({
+          ...prev,
+          loans: prev.loans.map((l) =>
+            l.id === loanId ? { ...l, dueDate: newDueDate, renewals: l.renewals + 1 } : l
+          ),
+          logs: [
+            {
+              id: generateId('LOG'),
+              timestamp: prev.systemDate,
+              type: 'pembaharuan',
+              message: `Pembaharuan: "${loan.bookTitle}" dilanjutkan hingga ${newDueDate}.`
+            },
+            ...prev.logs
+          ]
+        }));
+        notify(`Pinjaman diperbaharui! Tarikh pulang baharu: ${newDueDate}`);
+      };
+
+      const handlePlaceHold = (bookId) => {
+        if (!state.currentUser) return;
+        const book = state.books.find((b) => b.id === bookId);
+        if (!book) return;
+        if (
+          state.holds.some(
+            (h) =>
+              h.bookId === bookId &&
+              h.patronId === state.currentUser.id &&
+              (h.status === 'Menunggu' || h.status === 'Sedia Diambil')
+          )
+        ) {
+          notify('Anda sudah menempah buku ini.', 'error');
+          return;
+        }
+        const availableCopy = state.copies.find((c) => c.bookId === bookId && c.status === 'Tersedia');
+        setState((prev) => ({
+          ...prev,
+          holds: [
+            {
+              id: generateId('HLD'),
+              bookId,
+              patronId: prev.currentUser.id,
+              requestDate: prev.systemDate,
+              status: availableCopy ? 'Sedia Diambil' : 'Menunggu',
+              assignedCopyId: availableCopy ? availableCopy.id : null,
+              expiryDate: availableCopy ? addDays(prev.systemDate, 2) : null
+            },
+            ...prev.holds
+          ],
+          copies: availableCopy
+            ? prev.copies.map((c) =>
+                c.id === availableCopy.id
+                  ? { ...c, status: 'Ditempah', heldForPatronId: prev.currentUser.id }
+                  : c
+              )
+            : prev.copies,
+          logs: [
+            {
+              id: generateId('LOG'),
+              timestamp: prev.systemDate,
+              type: 'tempahan',
+              message: `Tempahan: ${prev.currentUser.name} menempah "${book.title}".`
+            },
+            ...prev.logs
+          ]
+        }));
+        notify(`Tempahan untuk "${book.title}" berjaya direkodkan!`);
+      };
+
+      const handleCancelHold = (holdId) => {
+        const hold = state.holds.find((h) => h.id === holdId);
+        if (!hold) return;
+        setState((prev) => ({
+          ...prev,
+          holds: prev.holds.map((h) => (h.id === holdId ? { ...h, status: 'Dibatalkan' } : h)),
+          copies:
+            hold.status === 'Sedia Diambil' && hold.assignedCopyId
+              ? prev.copies.map((c) =>
+                  c.id === hold.assignedCopyId ? { ...c, status: 'Tersedia', heldForPatronId: null } : c
+                )
+              : prev.copies
+        }));
+        notify('Tempahan berjaya dibatalkan.');
+      };
+
+      // ============================================================================
+      // LAPORAN MURID & MESEJ DUA HALA (CLOUD SYNCED)
+      // ============================================================================
+      const handleSubmitStudentReport = (e) => {
+        e.preventDefault();
+        if (!reportSubject.trim() || !reportDetails.trim()) return;
+        const newReport = {
+          id: generateId('RPT'),
+          patronId: state.currentUser.id,
+          patronName: state.currentUser.name,
+          category: reportCategory,
+          subject: reportSubject.trim().toUpperCase(),
+          details: reportDetails.trim(),
+          status: 'Baharu',
+          staffNote: '',
+          createdAt: `${state.systemDate} ${timeText}`
+        };
+        setState((prev) => ({
+          ...prev,
+          reports: [newReport, ...(prev.reports || [])],
+          logs: [
+            {
+              id: generateId('LOG'),
+              timestamp: prev.systemDate,
+              type: 'laporan',
+              message: `Laporan Baharu daripada ${prev.currentUser.name}: ${newReport.subject}`
+            },
+            ...prev.logs
+          ]
+        }));
+        setReportSubject('');
+        setReportDetails('');
+        notify('Laporan anda telah dihantar dan disimpan ke Cloud!');
+      };
+
+      const handleUpdateReportStatus = (reportId, newStatus, staffNote) => {
+        setState((prev) => ({
+          ...prev,
+          reports: (prev.reports || []).map((r) =>
+            r.id === reportId
+              ? { ...r, status: newStatus, staffNote: staffNote !== undefined ? staffNote : r.staffNote }
+              : r
+          )
+        }));
+        notify('Status aduan murid berjaya dikemas kini!');
+      };
+
+      const handleSendStudentMessage = (e) => {
+        e.preventDefault();
+        if (!chatInput.trim()) return;
+        const newMsg = {
+          id: generateId('MSG'),
+          patronId: state.currentUser.id,
+          patronName: state.currentUser.name,
+          senderName: state.currentUser.name,
+          senderRole: state.currentUser.role,
+          text: chatInput.trim(),
+          timestamp: `${state.systemDate} ${timeText}`,
+          readByStaff: false
+        };
+        setState((prev) => ({
+          ...prev,
+          messages: [...(prev.messages || []), newMsg]
+        }));
+        setChatInput('');
+      };
+
+      const handleSendStaffReply = (e) => {
+        e.preventDefault();
+        if (!selectedChatPatronId || !staffReplyText.trim()) return;
+        const targetMember = state.members.find((m) => m.id === selectedChatPatronId);
+        const newMsg = {
+          id: generateId('MSG'),
+          patronId: selectedChatPatronId,
+          patronName: targetMember?.name || 'AHLI',
+          senderName: state.currentUser.name,
+          senderRole: 'librarian',
+          text: staffReplyText.trim(),
+          timestamp: `${state.systemDate} ${timeText}`,
+          readByStaff: true
+        };
+        setState((prev) => ({
+          ...prev,
+          messages: [
+            ...(prev.messages || []).map((m) =>
+              m.patronId === selectedChatPatronId ? { ...m, readByStaff: true } : m
+            ),
+            newMsg
+          ]
+        }));
+        setStaffReplyText('');
+        notify('Balasan mesej dihantar kepada murid!');
+      };
+
+      // ============================================================================
+      // MUAT TURUN KAD AHLI PNG (HADAPAN & BELAKANG)
+      // ============================================================================
+      const downloadFullMemberCardPng = (patron) => {
+        if (!patron) return;
+        const canvas = document.createElement('canvas');
+        canvas.width = 1280;
+        canvas.height = 440;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+
+        ctx.fillStyle = '#020617';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        ctx.fillStyle = '#0f172a';
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(20, 20, 600, 400, 24);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#f59e0b';
+        ctx.font = 'bold 20px Inter, sans-serif';
+        ctx.fillText('KAD AHLI PERPUSTAKAAN IBNU SINA', 48, 65);
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '13px Inter, sans-serif';
+        ctx.fillText('SM SAINS SULTAN MAHMUD, KUALA TERENGGANU', 48, 88);
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '12px Inter, sans-serif';
+        ctx.fillText('NAMA PENUH', 48, 132);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 18px Inter, sans-serif';
+        ctx.fillText(patron.name, 48, 154);
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '12px Inter, sans-serif';
+        ctx.fillText('NO. KAD PENGENALAN', 48, 192);
+        ctx.fillStyle = '#e2e8f0';
+        ctx.font = 'bold 16px monospace';
+        ctx.fillText(patron.identityNumber, 48, 214);
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '12px Inter, sans-serif';
+        ctx.fillText('NO. KAD AHLI', 380, 192);
+        ctx.fillStyle = '#fbbf24';
+        ctx.font = 'bold 16px monospace';
+        ctx.fillText(patron.id, 380, 214);
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '12px Inter, sans-serif';
+        ctx.fillText('EMEL DELIMa', 48, 250);
+        ctx.fillStyle = '#38bdf8';
+        ctx.font = '14px monospace';
+        ctx.fillText(patron.email || '-', 48, 270);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.roundRect(48, 292, 544, 102, 14);
+        ctx.fill();
+
+        const bars = generateBarcodeBars(patron.identityNumber);
+        let bx = 180;
+        bars.forEach((w, idx) => {
+          if (idx % 2 === 0) {
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(bx, 306, w * 2.2, 52);
+          }
+          bx += w * 2.2;
+        });
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 15px monospace';
+        ctx.fillText(patron.identityNumber, 240, 380);
+
+        ctx.fillStyle = '#0f172a';
+        ctx.strokeStyle = '#334155';
+        ctx.beginPath();
+        ctx.roundRect(660, 20, 600, 400, 24);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#f59e0b';
+        ctx.font = 'bold 18px Inter, sans-serif';
+        ctx.fillText('TERMA & SYARAT PENGGUNAAN KAD', 688, 68);
+
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = '14px Inter, sans-serif';
+        [
+          '1. Kad ini adalah hak milik Pusat Sumber Ibnu Sina SM Sains Sultan Mahmud.',
+          '2. Sila kemukakan kad digital ini setiap kali urusan pinjaman buku.',
+          '3. Pemegang kad bertanggungjawab penuh terhadap buku yang dipinjam.',
+          '4. Pemulangan lewat dikenakan denda mengikut peraturan sekolah.',
+          '5. Jika ditemui, sila pulangkan ke Pusat Sumber Ibnu Sina.'
+        ].forEach((line, i) => {
+          ctx.fillText(line, 688, 118 + i * 38);
+        });
+
+        const link = document.createElement('a');
+        link.download = `Kad_Ahli_Ibnu_Sina_${patron.id}.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+        notify('Imej Kad Ahli (Hadapan & Belakang) berjaya dimuat turun!');
+      };
+
+      const glassCard = isDark
+        ? 'bg-slate-900/45 border-white/10 text-slate-100 shadow-2xl shadow-black/30'
+        : 'bg-white/65 border-white/80 text-slate-900 shadow-xl shadow-slate-900/5';
+
+      const glassSubCard = isDark
+        ? 'bg-slate-950/50 border-white/10 text-slate-200'
+        : 'bg-white/75 border-slate-200/80 text-slate-800';
+
+      const glassInput = isDark
+        ? 'bg-slate-950/60 border-white/15 text-white placeholder-slate-500 focus:border-amber-400'
+        : 'bg-white/85 border-slate-300/80 text-slate-900 placeholder-slate-400 focus:border-amber-500';
+
+      if (showWelcome && !state.currentUser) {
+        return (
+          <div className={isDark ? 'text-slate-100' : 'text-slate-900'}>
+            <AbstractWallpaper isDark={isDark} />
+            <WelcomeScreen
+              t={t}
+              isDark={isDark}
+              lang={prefs.lang}
+              setLang={setLang}
+              setTheme={setTheme}
+              onEnter={() => setShowWelcome(false)}
+            />
+          </div>
+        );
+      }
+
+      if (!state.currentUser) {
+        return (
+          <div className={`min-h-screen flex flex-col relative ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
+            <AbstractWallpaper isDark={isDark} />
+
+            <div className="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0">
+              {toasts.map((toast) => (
+                <div
+                  key={toast.id}
+                  className={`pointer-events-auto flex items-start gap-3 p-3.5 rounded-2xl border shadow-2xl backdrop-blur-2xl animate-fade-up ${
+                    toast.type === 'error'
+                      ? 'bg-rose-950/85 border-rose-500/40 text-rose-100'
+                      : 'bg-emerald-950/85 border-emerald-500/40 text-emerald-100'
+                  }`}
+                >
+                  <Icon
+                    name={toast.type === 'error' ? 'alert-triangle' : 'check-circle-2'}
+                    className={`w-5 h-5 ${toast.type === 'error' ? 'text-rose-400' : 'text-emerald-400'} mt-0.5`}
+                  />
+                  <p className="text-xs font-medium leading-relaxed">{toast.message}</p>
+                </div>
+              ))}
+            </div>
+
+            <header
+              className={`border-b backdrop-blur-2xl sticky top-0 z-30 ${
+                isDark ? 'bg-slate-900/45 border-white/10' : 'bg-white/60 border-white/80'
+              }`}
+            >
+              <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center shadow-lg shadow-amber-500/25">
+                    <Icon name="library" className="w-5 h-5 text-slate-950" />
+                  </div>
+                  <div>
+                    <span className="font-bold text-sm sm:text-base tracking-tight">{t.portalTitle}</span>
+                    <span className="hidden md:inline-block ml-2 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-500 border border-amber-500/30">
+                      {t.accessPortal}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <div
+                    className={`flex items-center gap-1 p-1 rounded-xl border backdrop-blur-xl ${
+                      isDark ? 'bg-slate-950/60 border-white/10' : 'bg-white/70 border-slate-300/70'
+                    }`}
+                  >
+                    {[
+                      { code: 'ms', label: 'BM' },
+                      { code: 'en', label: 'EN' },
+                      { code: 'zh', label: '中文' }
+                    ].map((item) => (
+                      <button
+                        key={item.code}
+                        type="button"
+                        onClick={() => setLang(item.code)}
+                        className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-all ${
+                          prefs.lang === item.code
+                            ? 'bg-amber-500 text-slate-950 shadow'
+                            : isDark
+                            ? 'text-slate-300 hover:text-white'
+                            : 'text-slate-700 hover:text-slate-950'
+                        }`}
+                      >
+                        {item.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setTheme(isDark ? 'light' : 'dark')}
+                    className={`p-2 rounded-xl border backdrop-blur-xl transition-all ${
+                      isDark
+                        ? 'bg-slate-950/60 border-white/10 text-amber-300 hover:bg-slate-800'
+                        : 'bg-white/70 border-slate-300/70 text-slate-800 hover:bg-white'
+                    }`}
+                    title={isDark ? 'Light Mode' : 'Dark Mode'}
+                  >
+                    <Icon name={isDark ? 'sun' : 'moon'} className="w-4 h-4" />
+                  </button>
+
+                  <div
+                    className={`hidden sm:flex items-center gap-2 text-xs border px-3 py-1.5 rounded-xl backdrop-blur-xl ${glassSubCard}`}
+                  >
+                    <Icon name="clock" className="w-3.5 h-3.5 text-amber-500" />
+                    <span>{dateText}</span>
+                    <span className="opacity-40">•</span>
+                    <span className="font-mono text-emerald-500 font-bold">{timeText}</span>
+                  </div>
+                </div>
+              </div>
+            </header>
+
+            <main className="flex-1 flex flex-col items-center justify-center p-4 sm:p-6 gap-5">
+              <div className="w-full max-w-md">
+                <AnnouncementBanner settings={state.settings} isDark={isDark} />
+              </div>
+
+              <div className={`w-full max-w-md border rounded-3xl p-6 sm:p-8 backdrop-blur-2xl animate-fade-up ${glassCard}`}>
+                <div className="text-center mb-6">
+                  <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-amber-500/25 to-orange-500/15 border border-amber-500/35 flex items-center justify-center mx-auto mb-3 animate-bounce-cheer">
+                    <Icon name="book-open" className="w-7 h-7 text-amber-500" />
+                  </div>
+                  <h1 className="text-2xl font-extrabold tracking-tight">{t.portalTitle}</h1>
+                  <p className={`text-xs mt-1.5 ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
+                    {t.loginPrompt}
+                  </p>
+                </div>
+
+                {state.settings?.systemClosed && (
+                  <div className="mb-5 p-3.5 rounded-2xl bg-amber-500/15 border border-amber-500/40 text-xs flex items-start gap-2.5">
+                    <Icon name="shield-alert" className="w-4 h-4 text-amber-500 mt-0.5" />
+                    <div>
+                      <p className="font-bold text-amber-500">Notis Penutupan Sementara Portal</p>
+                      <p className="mt-0.5">
+                        Sebab: <strong>{closedReasonMessage}</strong>.
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                <div className={`grid grid-cols-3 gap-1.5 p-1.5 border rounded-2xl mb-6 backdrop-blur-xl ${glassSubCard}`}>
+                  {[
+                    { id: 'student', label: t.student, icon: 'graduation-cap' },
+                    { id: 'teacher', label: t.teacher, icon: 'briefcase' },
+                    { id: 'librarian', label: t.staff, icon: 'shield-alert' }
+                  ].map((roleItem) => {
+                    const active = loginRole === roleItem.id;
+                    return (
+                      <button
+                        key={roleItem.id}
+                        type="button"
+                        onClick={() => {
+                          setLoginRole(roleItem.id);
+                          setLoginError('');
+                        }}
+                        className={`flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
+                          active
+                            ? 'bg-amber-500 text-slate-950 shadow-lg shadow-amber-500/25'
+                            : isDark
+                            ? 'text-slate-400 hover:text-white'
+                            : 'text-slate-600 hover:text-slate-950'
+                        }`}
+                      >
+                        <Icon name={roleItem.icon} className="w-3.5 h-3.5" />
+                        <span>{roleItem.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {loginError && (
+                  <div className="mb-4 p-3 rounded-xl bg-rose-500/15 border border-rose-500/40 flex items-start gap-2.5 text-xs text-rose-400">
+                    <Icon name="alert-triangle" className="w-4 h-4 mt-0.5" />
+                    <span>{loginError}</span>
+                  </div>
+                )}
+
+                <form onSubmit={handleLoginSubmit} className="space-y-4">
+                  <div>
+                    <label className="text-xs font-bold block mb-1.5">
+                      {t.fullName} <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={loginName}
+                      onChange={(e) => setLoginName(e.target.value)}
+                      placeholder={t.fullNamePlaceholder}
+                      className={`w-full border rounded-xl px-4 py-3 text-sm uppercase focus:outline-none backdrop-blur-xl ${glassInput}`}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-xs font-bold block mb-1.5">
+                      {t.icNumber} <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      required
+                      value={loginIdentity}
+                      onChange={(e) => setLoginIdentity(sanitizeIcNumber(e.target.value))}
+                      placeholder={t.icPlaceholder}
+                      className={`w-full border rounded-xl px-4 py-3 text-sm font-mono tracking-wider focus:outline-none backdrop-blur-xl ${glassInput}`}
+                    />
+                  </div>
+
+                  {(loginRole === 'student' || loginRole === 'teacher') && !isReturningUser && (
+                    <div>
+                      <label className="text-xs font-bold block mb-1.5">
+                        {t.delimaEmail} <span className="text-rose-500">*</span>
+                      </label>
+                      <input
+                        type="email"
+                        required
+                        value={loginEmail}
+                        onChange={(e) => setLoginEmail(e.target.value)}
+                        placeholder={
+                          loginRole === 'teacher' ? 'g-xxxxxxx@moe-dl.edu.my' : 'm-xxxxxxx@moe-dl.edu.my'
+                        }
+                        className={`w-full border rounded-xl px-4 py-3 text-sm focus:outline-none backdrop-blur-xl ${glassInput}`}
+                      />
+                      <p className="text-[11px] opacity-70 mt-1">{t.firstTimeNote}</p>
+                    </div>
+                  )}
+
+                  {isReturningUser && (
+                    <div className="p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/35 flex items-center gap-2 text-xs text-emerald-400">
+                      <Icon name="check-circle-2" className="w-4 h-4" />
+                      <span>{t.returningFound}</span>
+                    </div>
+                  )}
+
+                  <button
+                    type="submit"
+                    className="w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-extrabold text-sm transition-all shadow-lg shadow-amber-500/25 flex items-center justify-center gap-2"
+                  >
+                    <Icon name="lock" className="w-4 h-4" />
+                    <span>
+                      {loginRole === 'librarian'
+                        ? t.loginBtnStaff
+                        : isReturningUser
+                        ? `${t.loginBtnMember} ${loginRole === 'teacher' ? t.teacher : t.student}`
+                        : t.registerLoginBtn}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleLoginWithPasskey}
+                    className={`w-full py-2.5 rounded-xl border font-bold text-xs transition-all flex items-center justify-center gap-2 backdrop-blur-xl ${glassSubCard}`}
+                  >
+                    <Icon name="fingerprint" className="w-4 h-4 text-amber-500" />
+                    <span>{t.passkeyLogin}</span>
+                  </button>
+                </form>
+              </div>
+            </main>
+
+            <footer className="py-4 px-4 text-center text-[11px] opacity-60">{t.footerCopyright}</footer>
+
+            {activeModal === 'passkeyPin' && (
+              <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-md flex items-center justify-center p-4">
+                <div className={`border rounded-2xl max-w-sm w-full p-6 space-y-4 backdrop-blur-2xl ${glassCard}`}>
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-bold text-base">Sahkan PIN Passkey</h3>
+                    <button type="button" onClick={() => setActiveModal(null)}>
+                      <Icon name="x" className="w-5 h-5" />
+                    </button>
+                  </div>
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (passkeyPendingAction?.record?.pin === passkeyPinInput) {
+                        setActiveModal(null);
+                        completePasskeyLogin(passkeyPendingAction.record);
+                      } else {
+                        setLoginError('PIN Passkey tidak sah.');
+                        setActiveModal(null);
+                      }
+                    }}
+                    className="space-y-3 text-xs"
+                  >
+                    <input
+                      type="password"
+                      inputMode="numeric"
+                      minLength={4}
+                      maxLength={6}
+                      required
+                      value={passkeyPinInput}
+                      onChange={(e) => setPasskeyPinInput(sanitizeIcNumber(e.target.value))}
+                      placeholder="••••"
+                      className={`w-full border rounded-xl px-4 py-3 text-center text-lg font-mono tracking-widest ${glassInput}`}
+                    />
+                    <button type="submit" className="w-full py-2.5 rounded-xl bg-amber-500 text-slate-950 font-bold">
+                      Sahkan PIN
+                    </button>
+                  </form>
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      }
+
+      // ============================================================================
+      // PAPAN PEMUKA UTAMA (PORTAL MURID/GURU & PORTAL STAF)
+      // ============================================================================
+      const isLibrarian = state.currentUser.role === 'librarian';
+      const activePatron = !isLibrarian
+        ? state.members.find((m) => m.id === state.currentUser.id) || state.members[0]
+        : null;
+
+      const patronActiveLoans = activePatron
+        ? enrichedLoans.filter(
+            (l) => l.patronId === activePatron.id && l.effectiveStatus !== 'Dipulangkan'
+          )
+        : [];
+      const patronHolds = activePatron
+        ? state.holds.filter(
+            (h) => h.patronId === activePatron.id && h.status !== 'Dibatalkan' && h.status !== 'Selesai'
+          )
+        : [];
+      const patronReports = activePatron
+        ? (state.reports || []).filter((r) => r.patronId === activePatron.id)
+        : [];
+      const patronMessages = activePatron
+        ? (state.messages || []).filter((m) => m.patronId === activePatron.id)
+        : [];
+
+      const unreadStaffMessagesCount = (state.messages || []).filter(
+        (m) => m.senderRole !== 'librarian' && !m.readByStaff
+      ).length;
+      const newReportsCount = (state.reports || []).filter((r) => r.status === 'Baharu').length;
+
+      const stats = [
+        { label: t.totalTitles, value: state.books.length, icon: 'book-open', color: 'text-amber-500' },
+        { label: t.totalCopies, value: state.copies.length, icon: 'layers', color: 'text-sky-500' },
+        {
+          label: t.availableShelf,
+          value: state.copies.filter((c) => c.status === 'Tersedia').length,
+          icon: 'check-circle-2',
+          color: 'text-emerald-500'
+        },
+        {
+          label: t.borrowedOut,
+          value: state.copies.filter((c) => c.status === 'Dipinjam').length,
+          icon: 'arrow-right-left',
+          color: 'text-indigo-500'
+        },
+        {
+          label: t.activeHolds,
+          value: state.holds.filter((h) => h.status === 'Menunggu' || h.status === 'Sedia Diambil').length,
+          icon: 'bookmark',
+          color: 'text-purple-500'
+        },
+        {
+          label: t.overdueLoans,
+          value: enrichedLoans.filter((l) => l.effectiveStatus === 'Tertunggak').length,
+          icon: 'alert-triangle',
+          color: 'text-rose-500'
+        }
+      ];
+
+      return (
+        <div className={`min-h-screen flex flex-col relative ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
+          <AbstractWallpaper isDark={isDark} />
+
+          <div className="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0">
+            {toasts.map((toast) => (
+              <div
+                key={toast.id}
+                className={`pointer-events-auto flex items-start gap-3 p-3.5 rounded-2xl border shadow-2xl backdrop-blur-2xl animate-fade-up ${
+                  toast.type === 'error'
+                    ? 'bg-rose-950/85 border-rose-500/40 text-rose-100'
+                    : 'bg-emerald-950/85 border-emerald-500/40 text-emerald-100'
+                }`}
+              >
+                <Icon
+                  name={toast.type === 'error' ? 'alert-triangle' : 'check-circle-2'}
+                  className={`w-5 h-5 ${toast.type === 'error' ? 'text-rose-400' : 'text-emerald-400'} mt-0.5`}
+                />
+                <p className="text-xs font-medium leading-relaxed">{toast.message}</p>
+              </div>
+            ))}
+          </div>
+
+          <header
+            className={`sticky top-0 z-30 border-b backdrop-blur-2xl ${
+              isDark ? 'bg-slate-900/55 border-white/10' : 'bg-white/65 border-white/80'
+            }`}
+          >
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center shadow-lg shadow-amber-500/25">
+                  <Icon name="library" className="w-5 h-5 text-slate-950" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-extrabold text-sm sm:text-base tracking-tight">{t.portalTitle}</span>
+                    <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full border bg-amber-500/15 text-amber-500 border-amber-500/30">
+                      {isLibrarian
+                        ? t.staff
+                        : state.currentUser.role === 'teacher'
+                        ? t.teacher
+                        : t.student}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 text-[11px] opacity-75">
+                    <span>{dateText}</span>
+                    <span>•</span>
+                    <span className="font-mono text-emerald-500 font-bold">{timeText}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5 sm:gap-2.5">
+                <div className={`hidden md:flex items-center gap-1 p-1 rounded-xl border backdrop-blur-xl ${glassSubCard}`}>
+                  {[
+                    { code: 'ms', label: 'BM' },
+                    { code: 'en', label: 'EN' },
+                    { code: 'zh', label: '中文' }
+                  ].map((item) => (
+                    <button
+                      key={item.code}
+                      type="button"
+                      onClick={() => setLang(item.code)}
+                      className={`px-2 py-0.5 rounded-lg text-[11px] font-bold ${
+                        prefs.lang === item.code ? 'bg-amber-500 text-slate-950' : 'opacity-70'
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setTheme(isDark ? 'light' : 'dark')}
+                  className={`p-2 rounded-xl border backdrop-blur-xl ${glassSubCard}`}
+                  title={isDark ? 'Light Mode' : 'Dark Mode'}
+                >
+                  <Icon name={isDark ? 'sun' : 'moon'} className={`w-4 h-4 ${isDark ? 'text-amber-400' : ''}`} />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await pushToCloud(state);
+                    notify('Data berjaya diselaraskan ke Cloud!');
+                  }}
+                  className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-500 border border-emerald-500/30 text-xs font-bold backdrop-blur-xl"
+                >
+                  <Icon name="cloud" className={`w-3.5 h-3.5 ${cloudSyncing ? 'animate-bounce' : ''}`} />
+                  <span>{cloudSyncing ? t.cloudSyncing : t.cloudActive}</span>
+                </button>
+
+                <a
+                  href="https://ains.moe.gov.my"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-500 border border-sky-500/30 text-xs font-extrabold backdrop-blur-xl"
+                >
+                  <Icon name="external-link" className="w-3.5 h-3.5" />
+                  <span>AINS</span>
+                </a>
+
+                <div className={`hidden lg:flex items-center gap-2 border rounded-xl px-3 py-1.5 ${glassSubCard}`}>
+                  <div className="w-6 h-6 rounded-full bg-amber-500/25 text-amber-500 flex items-center justify-center text-xs font-bold">
+                    {state.currentUser.name.charAt(0)}
+                  </div>
+                  <div>
+                    <p className="text-xs font-bold leading-none">{state.currentUser.name}</p>
+                    <p className="text-[10px] font-mono opacity-70 mt-0.5">{state.currentUser.identityNumber}</p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-500 border border-rose-500/30 text-xs font-bold"
+                >
+                  <Icon name="log-out" className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">{t.logout}</span>
+                </button>
+              </div>
+            </div>
+          </header>
+
+          <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+            <AnnouncementBanner settings={state.settings} isDark={isDark} />
+
+            <section className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+              {stats.map((st) => (
+                <div
+                  key={st.label}
+                  className={`border rounded-2xl p-3.5 flex items-center justify-between backdrop-blur-2xl transition-transform hover:-translate-y-0.5 ${glassCard}`}
+                >
+                  <div>
+                    <p className="text-[11px] opacity-75 font-semibold">{st.label}</p>
+                    <p className="text-xl font-extrabold mt-0.5">{st.value}</p>
+                  </div>
+                  <div className={`w-9 h-9 rounded-xl border flex items-center justify-center ${st.color} ${glassSubCard}`}>
+                    <Icon name={st.icon} className="w-4 h-4" />
+                  </div>
+                </div>
+              ))}
+            </section>
+
+            {/* PORTAL MURID & GURU */}
+            {!isLibrarian && activePatron && (
+              <div className="space-y-6 animate-fade-up">
+                <div className={`border rounded-3xl p-5 space-y-4 backdrop-blur-2xl ${glassCard}`}>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h2 className="font-extrabold text-base">Kad Ahli Digital Perpustakaan Ibnu Sina</h2>
+                      <p className="text-xs opacity-70">
+                        Paparan hadapan dan belakang kad keahlian digital anda beserta barkod
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => downloadFullMemberCardPng(activePatron)}
+                      className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs shadow-lg shadow-amber-500/20"
+                    >
+                      <Icon name="download" className="w-3.5 h-3.5" />
+                      <span>Simpan Kad (PNG)</span>
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    <div className={`relative overflow-hidden border rounded-2xl p-5 flex flex-col justify-between gap-4 backdrop-blur-xl ${glassSubCard}`}>
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <p className="text-[11px] font-extrabold uppercase tracking-wider text-amber-500">
+                            Kad Ahli Perpustakaan Ibnu Sina
+                          </p>
+                          <p className="text-[11px] opacity-70">{t.schoolSubtitle}</p>
+                        </div>
+                        <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500 border border-emerald-500/30">
+                          {activePatron.tier} • {activePatron.status}
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                        <div className="sm:col-span-2">
+                          <span className="text-[10px] uppercase tracking-wider opacity-60 block">Nama Penuh</span>
+                          <span className="font-extrabold text-sm">{activePatron.name}</span>
+                        </div>
+                        <div>
+                          <span className="text-[10px] uppercase tracking-wider opacity-60 block">No. Kad Pengenalan</span>
+                          <span className="font-mono font-bold">{activePatron.identityNumber}</span>
+                        </div>
+                        <div>
+                          <span className="text-[10px] uppercase tracking-wider opacity-60 block">No. Kad Ahli</span>
+                          <span className="font-mono font-extrabold text-amber-500">{activePatron.id}</span>
+                        </div>
+                        <div className="sm:col-span-2">
+                          <span className="text-[10px] uppercase tracking-wider opacity-60 block">Emel DELIMa</span>
+                          <span className="font-mono text-sky-500">{activePatron.email || '-'}</span>
+                        </div>
+                      </div>
+
+                      <BarcodeDisplay value={activePatron.identityNumber} />
+                    </div>
+
+                    <div className={`border rounded-2xl p-5 flex flex-col justify-between gap-4 backdrop-blur-xl ${glassSubCard}`}>
+                      <div>
+                        <p className="text-[11px] font-extrabold uppercase tracking-wider text-amber-500">
+                          Terma & Syarat Penggunaan Kad
+                        </p>
+                        <ol className="text-xs opacity-85 space-y-2 mt-3 list-decimal list-inside leading-relaxed">
+                          <li>Kad ini adalah hak milik Pusat Sumber Ibnu Sina SM Sains Sultan Mahmud.</li>
+                          <li>Sila kemukakan kad digital ini setiap kali urusan pinjaman dan pemulangan buku.</li>
+                          <li>Pemegang kad bertanggungjawab menjaga keselamatan buku yang dipinjam.</li>
+                          <li>
+                            Pemulangan lewat dikenakan denda sebanyak RM {activeSettings.dailyFineRate.toFixed(2)} sehari.
+                          </li>
+                        </ol>
+                      </div>
+                      <div className="pt-3 border-t border-current/10 flex items-center justify-between text-xs">
+                        <span>
+                          Pinjaman Aktif:{' '}
+                          <strong>
+                            {patronActiveLoans.length}/{activePatron.maxLimit}
+                          </strong>
+                        </span>
+                        <span>
+                          Baki Denda:{' '}
+                          <strong className="text-emerald-500">
+                            RM {Number(activePatron.fineBalance || 0).toFixed(2)}
+                          </strong>
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  {[
+                    { id: 'loans', label: `${t.tabLoans} (${patronActiveLoans.length})`, icon: 'book-open' },
+                    { id: 'catalog', label: t.tabCatalog, icon: 'search' },
+                    { id: 'holds', label: `${t.tabHolds} (${patronHolds.length})`, icon: 'bookmark' },
+                    { id: 'reports', label: `${t.tabReports} (${patronReports.length})`, icon: 'flag' },
+                    { id: 'messages', label: t.tabMessages, icon: 'message-square' },
+                    { id: 'account', label: t.tabAccount, icon: 'fingerprint' }
+                  ].map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setActiveTab(tab.id)}
+                      className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs font-bold transition-all backdrop-blur-xl ${
+                        activeTab === tab.id ? 'bg-amber-500 text-slate-950 shadow-lg shadow-amber-500/25' : `border ${glassCard}`
+                      }`}
+                    >
+                      <Icon name={tab.icon} className="w-3.5 h-3.5" />
+                      <span>{tab.label}</span>
+                    </button>
+                  ))}
+                </div>
+
+                {activeTab === 'loans' && (
+                  <div className={`border rounded-3xl p-5 backdrop-blur-2xl ${glassCard}`}>
+                    <h3 className="text-sm font-extrabold mb-3">{t.tabLoans}</h3>
+                    {patronActiveLoans.length === 0 ? (
+                      <p className="text-xs opacity-70 py-6 text-center">
+                        Anda tidak mempunyai sebarang pinjaman aktif buat masa ini.
+                      </p>
+                    ) : (
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        {patronActiveLoans.map((loan) => (
+                          <div key={loan.id} className={`border rounded-2xl p-4 flex items-center justify-between gap-4 ${glassSubCard}`}>
+                            <div>
+                              <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-amber-500/15 text-amber-500 font-bold">
+                                {loan.copyId}
+                              </span>
+                              <h4 className="font-bold text-sm mt-1.5">{loan.bookTitle}</h4>
+                              <p className="text-xs opacity-75 mt-1">
+                                Pulang: <strong>{loan.dueDate}</strong>
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleRenewLoan(loan.id)}
+                              disabled={loan.effectiveStatus === 'Tertunggak' || loan.renewals >= activeSettings.maxRenewals}
+                              className="px-3 py-1.5 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs disabled:opacity-40"
+                            >
+                              Perbaharui ({loan.renewals}/{activeSettings.maxRenewals})
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {activeTab === 'catalog' && (
+                  <div className={`border rounded-3xl p-5 space-y-4 backdrop-blur-2xl ${glassCard}`}>
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <h3 className="text-sm font-extrabold">{t.tabCatalog}</h3>
+                      <input
+                        type="text"
+                        value={catalogSearch}
+                        onChange={(e) => setCatalogSearch(e.target.value)}
+                        placeholder="Cari tajuk buku, pengarang atau kategori..."
+                        className={`w-full sm:w-72 border rounded-xl px-3.5 py-2 text-xs ${glassInput}`}
+                      />
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      {state.books
+                        .filter(
+                          (b) =>
+                            !catalogSearch ||
+                            b.title.toLowerCase().includes(catalogSearch.toLowerCase()) ||
+                            b.author.toLowerCase().includes(catalogSearch.toLowerCase()) ||
+                            b.category.toLowerCase().includes(catalogSearch.toLowerCase())
+                        )
+                        .map((book) => {
+                          const bookCopies = state.copies.filter((c) => c.bookId === book.id);
+                          const availCount = bookCopies.filter((c) => c.status === 'Tersedia').length;
+                          return (
+                            <div key={book.id} className={`border rounded-2xl p-4 flex flex-col justify-between gap-3 ${glassSubCard}`}>
+                              <div>
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-[11px] font-mono text-amber-500 font-bold">
+                                    {book.dewey} • {book.category}
+                                  </span>
+                                  <span
+                                    className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                                      availCount > 0 ? 'bg-emerald-500/15 text-emerald-500' : 'bg-rose-500/15 text-rose-500'
+                                    }`}
+                                  >
+                                    {availCount}/{bookCopies.length} Tersedia
+                                  </span>
+                                </div>
+                                <h4 className="font-extrabold text-sm mt-1.5">{book.title}</h4>
+                                <p className="text-xs opacity-75">{book.author}</p>
+                                <p className="text-xs opacity-65 mt-1.5">{book.summary}</p>
+                              </div>
+                              {!book.isReference && (
+                                <button
+                                  type="button"
+                                  onClick={() => handlePlaceHold(book.id)}
+                                  className="self-start px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs"
+                                >
+                                  Tempah Buku Ini
+                                </button>
+                              )}
+                            </div>
+                          );
+                        })}
+                    </div>
+                  </div>
+                )}
+
+                {activeTab === 'holds' && (
+                  <div className={`border rounded-3xl p-5 space-y-3 backdrop-blur-2xl ${glassCard}`}>
+                    <h3 className="text-sm font-extrabold">{t.tabHolds}</h3>
+                    {patronHolds.length === 0 ? (
+                      <p className="text-xs opacity-70 py-6 text-center">Tiada tempahan buku aktif buat masa ini.</p>
+                    ) : (
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        {patronHolds.map((hold) => {
+                          const book = state.books.find((b) => b.id === hold.bookId);
+                          return (
+                            <div key={hold.id} className={`border rounded-2xl p-4 flex items-center justify-between gap-3 ${glassSubCard}`}>
+                              <div>
+                                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-400">
+                                  {hold.status}
+                                </span>
+                                <h4 className="font-bold text-sm mt-1">{book?.title || 'Buku'}</h4>
+                                <p className="text-xs opacity-70">Tarikh Tempah: {hold.requestDate}</p>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => handleCancelHold(hold.id)}
+                                className="px-3 py-1.5 rounded-xl bg-rose-500/15 text-rose-500 font-bold text-xs"
+                              >
+                                Batal
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {activeTab === 'reports' && (
+                  <div className="grid grid-cols-1 lg:grid-cols-5 gap-5">
+                    <form
+                      onSubmit={handleSubmitStudentReport}
+                      className={`lg:col-span-2 border rounded-3xl p-5 space-y-3.5 backdrop-blur-2xl h-fit ${glassCard}`}
+                    >
+                      <div className="flex items-center gap-2">
+                        <Icon name="flag" className="w-4 h-4 text-amber-500" />
+                        <h3 className="font-extrabold text-sm">Hantar Laporan / Aduan Baharu</h3>
+                      </div>
+                      <div>
+                        <label className="text-xs font-bold block mb-1">Kategori Laporan</label>
+                        <select
+                          value={reportCategory}
+                          onChange={(e) => setReportCategory(e.target.value)}
+                          className={`w-full border rounded-xl px-3 py-2 text-xs ${glassInput}`}
+                        >
+                          <option value="Masalah Buku / Rosak">Masalah Buku / Rosak</option>
+                          <option value="Masalah Pinjaman / Denda">Masalah Pinjaman / Denda</option>
+                          <option value="Cadangan Buku Baharu">Cadangan Buku Baharu</option>
+                          <option value="Kemudahan Pusat Sumber">Kemudahan Pusat Sumber</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="text-xs font-bold block mb-1">Tajuk Laporan *</label>
+                        <input
+                          type="text"
+                          required
+                          value={reportSubject}
+                          onChange={(e) => setReportSubject(e.target.value)}
+                          placeholder="CTH: MUKA SURAT BUKU TERKOYAK"
+                          className={`w-full border rounded-xl px-3 py-2 text-xs uppercase ${glassInput}`}
+                        />
+                      </div>
+                      <div>
+                        <label className="text-xs font-bold block mb-1">Butiran Lengkap *</label>
+                        <textarea
+                          rows={4}
+                          required
+                          value={reportDetails}
+                          onChange={(e) => setReportDetails(e.target.value)}
+                          placeholder="Nyatakan kod bar buku atau penerangan terperinci..."
+                          className={`w-full border rounded-xl px-3 py-2 text-xs ${glassInput}`}
+                        />
+                      </div>
+                      <button
+                        type="submit"
+                        className="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs flex items-center justify-center gap-2"
+                      >
+                        <Icon name="send" className="w-3.5 h-3.5" />
+                        <span>Hantar Laporan ke Cloud</span>
+                      </button>
+                    </form>
+
+                    <div className={`lg:col-span-3 border rounded-3xl p-5 space-y-3 backdrop-blur-2xl ${glassCard}`}>
+                      <h3 className="font-extrabold text-sm">Sejarah Laporan Saya ({patronReports.length})</h3>
+                      {patronReports.length === 0 ? (
+                        <p className="text-xs opacity-70 py-8 text-center">Anda belum menghantar sebarang laporan atau aduan.</p>
+                      ) : (
+                        <div className="space-y-3">
+                          {patronReports.map((rpt) => (
+                            <div key={rpt.id} className={`border rounded-2xl p-4 space-y-2 ${glassSubCard}`}>
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-[11px] font-bold text-amber-500">{rpt.category}</span>
+                                <span
+                                  className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
+                                    rpt.status === 'Selesai'
+                                      ? 'bg-emerald-500/15 text-emerald-500'
+                                      : rpt.status === 'Dalam Tindakan'
+                                      ? 'bg-sky-500/15 text-sky-500'
+                                      : 'bg-amber-500/15 text-amber-500'
+                                  }`}
+                                >
+                                  {rpt.status}
+                                </span>
+                              </div>
+                              <h4 className="font-extrabold text-xs">{rpt.subject}</h4>
+                              <p className="text-xs opacity-80">{rpt.details}</p>
+                              {rpt.staffNote && (
+                                <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-xs">
+                                  <strong className="text-emerald-500">Maklum Balas Staf:</strong> {rpt.staffNote}
+                                </div>
+                              )}
+                              <p className="text-[10px] opacity-55 font-mono">{rpt.createdAt}</p>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {activeTab === 'messages' && (
+                  <div className={`border rounded-3xl p-5 space-y-4 backdrop-blur-2xl max-w-3xl ${glassCard}`}>
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <Icon name="message-square" className="w-4 h-4 text-amber-500" />
+                        <h3 className="font-extrabold text-sm">Mesej Terus Kepada Staf Perpustakaan</h3>
+                      </div>
+                      <span className="text-[11px] text-emerald-500 font-bold">Disimpan di Cloud</span>
+                    </div>
+
+                    <div className={`border rounded-2xl p-4 h-72 overflow-y-auto space-y-3 ${glassSubCard}`}>
+                      {patronMessages.length === 0 ? (
+                        <p className="text-xs opacity-65 text-center py-12">Mulakan perbualan dengan staf perpustakaan di bawah.</p>
+                      ) : (
+                        patronMessages.map((msg) => {
+                          const isMine = msg.senderRole !== 'librarian';
+                          return (
+                            <div key={msg.id} className={`flex flex-col ${isMine ? 'items-end' : 'items-start'}`}>
+                              <div
+                                className={`max-w-[80%] rounded-2xl px-3.5 py-2.5 text-xs ${
+                                  isMine ? 'bg-amber-500 text-slate-950 font-semibold' : 'bg-sky-500/20 border border-sky-500/30'
+                                }`}
+                              >
+                                <p className="text-[10px] font-extrabold opacity-75 mb-0.5">
+                                  {msg.senderName} ({isMine ? 'Anda' : 'Staf'})
+                                </p>
+                                <p>{msg.text}</p>
+                              </div>
+                              <span className="text-[10px] opacity-50 mt-1 font-mono">{msg.timestamp}</span>
+                            </div>
+                          );
+                        })
+                      )}
+                    </div>
+
+                    <form onSubmit={handleSendStudentMessage} className="flex gap-2">
+                      <input
+                        type="text"
+                        required
+                        value={chatInput}
+                        onChange={(e) => setChatInput(e.target.value)}
+                        placeholder="Taip mesej anda kepada staf perpustakaan..."
+                        className={`flex-1 border rounded-xl px-4 py-2.5 text-xs ${glassInput}`}
+                      />
+                      <button
+                        type="submit"
+                        className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs flex items-center gap-1.5"
+                      >
+                        <Icon name="send" className="w-3.5 h-3.5" />
+                        <span>Hantar</span>
+                      </button>
+                    </form>
+                  </div>
+                )}
+
+                {activeTab === 'account' && (
+                  <div className={`border rounded-3xl p-5 max-w-lg space-y-4 backdrop-blur-2xl ${glassCard}`}>
+                    <div className="flex items-center gap-3">
+                      <Icon name="fingerprint" className="w-6 h-6 text-amber-500" />
+                      <div>
+                        <h3 className="font-extrabold text-sm">Passkey Log Masuk Pantas</h3>
+                        <p className="text-xs opacity-70">Tetapkan PIN Passkey untuk log masuk pantas tanpa menaip nama & no. IC</p>
+                      </div>
+                    </div>
+                    {getAllPasskeys().some(
+                      (pk) => pk.role === state.currentUser.role && pk.identityNumber === activePatron.identityNumber
+                    ) ? (
+                      <div className="p-3.5 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-between text-xs">
+                        <span className="font-bold text-emerald-500">Passkey Aktif Pada Peranti Ini</span>
+                        <button
+                          type="button"
+                          onClick={() => removePasskeyRecord(state.currentUser.role, activePatron.identityNumber)}
+                          className="px-3 py-1.5 rounded-xl bg-rose-500/20 text-rose-400 font-bold"
+                        >
+                          Padam
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={handleRegisterPasskey}
+                        className="px-4 py-2.5 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-xs flex items-center gap-2"
+                      >
+                        <Icon name="key-round" className="w-4 h-4" />
+                        <span>Daftar Passkey Sekarang</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* PORTAL STAF PERPUSTAKAAN */}
+            {isLibrarian && (
+              <div className="space-y-6 animate-fade-up">
+                <div className={`border rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 backdrop-blur-2xl ${glassCard}`}>
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/30 flex items-center justify-center text-amber-500 shrink-0">
+                      <Icon name="user-check" className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <p className="text-xs font-extrabold">Pengawas Bertugas</p>
+                      <p className="text-xs opacity-75 mt-0.5">
+                        {(state.dutyPrefects || []).length === 0
+                          ? 'Tiada rekod pengawas bertugas buat masa ini.'
+                          : state.dutyPrefects.map((p) => `${p.name} (${p.className || '-'})`).join(' • ')}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('prefects')}
+                    className="px-3.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-500 border border-amber-500/35 text-xs font-bold shrink-0"
+                  >
+                    Urus Rekod Pengawas
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  {[
+                    { id: 'circulation', label: t.tabCirculation, icon: 'arrow-right-left' },
+                    { id: 'history', label: t.tabHistory, icon: 'history' },
+                    { id: 'inventory', label: t.tabInventory, icon: 'layers' },
+                    { id: 'members', label: t.tabMembers, icon: 'users' },
+                    { id: 'prefects', label: t.tabPrefects, icon: 'user-check' },
+                    { id: 'staffReports', label: `${t.tabStaffReports} (${newReportsCount})`, icon: 'flag' },
+                    { id: 'staffMessages', label: `${t.tabStaffMessages} (${unreadStaffMessagesCount})`, icon: 'message-square' },
+                    { id: 'settings', label: t.tabSettings, icon: 'settings' },
+                    { id: 'logs', label: t.tabLogs, icon: 'file-text' }
+                  ].map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setActiveTab(tab.id)}
+                      className={`flex items-center gap-2 px-3.5 py-2 rounded-2xl text-xs font-bold transition-all backdrop-blur-xl ${
+                        activeTab === tab.id ? 'bg-amber-500 text-slate-950 shadow-lg shadow-amber-500/25' : `border ${glassCard}`
+                      }`}
+                    >
+                      <Icon name={tab.icon} className="w-3.5 h-3.5" />
+                      <span>{tab.label}</span>
+                    </button>
+                  ))}
+                </div>
+
+                {activeTab === 'circulation' && (
+                  <div className="space-y-6">
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                      <div className={`border rounded-3xl p-5 space-y-4 backdrop-blur-2xl ${glassCard}`}>
+                        <h3 className="font-extrabold text-base flex items-center gap-2">
+                          <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
+                          Kaunter Pinjaman (Check-Out)
+                        </h3>
+                        <div className="space-y-3">
+                          <div>
+                            <label className="text-xs font-bold block mb-1">1. Pilih Ahli</label>
+                            <select
+                              value={checkoutPatronId}
+                              onChange={(e) => setCheckoutPatronId(e.target.value)}
+                              className={`w-full border rounded-xl px-3 py-2.5 text-xs ${glassInput}`}
+                            >
+                              {state.members.map((m) => (
+                                <option key={m.id} value={m.id}>
+                                  {m.name} ({m.tier} • Kad: {m.id})
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                          <div>
+                            <label className="text-xs font-bold block mb-1">2. Imbas / Pilih Kod Bar Naskhah</label>
+                            <div className="flex gap-2">
+                              <input
+                                type="text"
+                                value={checkoutCopyId}
+                                onChange={(e) => setCheckoutCopyId(e.target.value)}
+                                placeholder="Contoh: BC-10001-1"
+                                className={`flex-1 border rounded-xl px-3 py-2 text-xs font-mono ${glassInput}`}
+                              />
+                              <select
+                                value={checkoutCopyId}
+                                onChange={(e) => setCheckoutCopyId(e.target.value)}
+                                className={`border rounded-xl px-2.5 py-2 text-xs max-w-[170px] ${glassInput}`}
+                              >
+                                <option value="">Pilih Pantas...</option>
+                                {state.copies
+                                  .filter((c) => c.status === 'Tersedia' || c.status === 'Ditempah')
+                                  .map((c) => {
+                                    const b = state.books.find((bk) => bk.id === c.bookId);
+                                    return (
+                                      <option key={c.id} value={c.id}>
+                                        {c.id} — {b?.title}
+                                      </option>
+                                    );
+                                  })}
+                              </select>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={handleCheckout}
+                            className="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs"
+                          >
+                            Sahkan Pinjaman Buku
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className={`border rounded-3xl p-5 space-y-4 backdrop-blur-2xl ${glassCard}`}>
+                        <h3 className="font-extrabold text-base flex items-center gap-2">
+                          <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
+                          Kaunter Pemulangan (Check-In)
+                        </h3>
+                        <div className="space-y-3">
+                          <div>
+                            <label className="text-xs font-bold block mb-1">1. Imbas / Pilih Kod Bar Buku Dipulangkan</label>
+                            <div className="flex gap-2">
+                              <input
+                                type="text"
+                                value={checkinCopyId}
+                                onChange={(e) => setCheckinCopyId(e.target.value)}
+                                placeholder="Contoh: BC-10001-1"
+                                className={`flex-1 border rounded-xl px-3 py-2 text-xs font-mono ${glassInput}`}
+                              />
+                              <select
+                                value={checkinCopyId}
+                                onChange={(e) => setCheckinCopyId(e.target.value)}
+                                className={`border rounded-xl px-2.5 py-2 text-xs max-w-[170px] ${glassInput}`}
+                              >
+                                <option value="">Buku Dipinjam...</option>
+                                {state.copies
+                                  .filter((c) => c.status === 'Dipinjam')
+                                  .map((c) => {
+                                    const b = state.books.find((bk) => bk.id === c.bookId);
+                                    return (
+                                      <option key={c.id} value={c.id}>
+                                        {c.id} — {b?.title}
+                                      </option>
+                                    );
+                                  })}
+                              </select>
+                            </div>
+                          </div>
+                          <label className={`flex items-center gap-2.5 p-3 rounded-xl border cursor-pointer text-xs ${glassSubCard}`}>
+                            <input
+                              type="checkbox"
+                              checked={checkinDamaged}
+                              onChange={(e) => setCheckinDamaged(e.target.checked)}
+                            />
+                            <span>Tandakan Rosak / Perlu Baiki (+RM 15.00 caj kerosakan)</span>
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() => handleCheckin()}
+                            className="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs"
+                          >
+                            Proses Pemulangan Buku
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className={`border rounded-3xl overflow-hidden backdrop-blur-2xl ${glassCard}`}>
+                      <div className="p-4 border-b border-current/10 flex items-center justify-between">
+                        <h3 className="font-extrabold text-sm">Senarai Pinjaman Aktif & Tertunggak</h3>
+                        <span className="text-xs opacity-70">
+                          {enrichedLoans.filter((l) => l.effectiveStatus !== 'Dipulangkan').length} aktif
+                        </span>
+                      </div>
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left text-xs">
+                          <thead className="border-b border-current/10 opacity-75">
+                            <tr>
+                              <th className="p-3">Kod Bar</th>
+                              <th className="p-3">Judul Buku</th>
+                              <th className="p-3">Peminjam</th>
+                              <th className="p-3">Tarikh Pulang</th>
+                              <th className="p-3">Status</th>
+                              <th className="p-3 text-right">Tindakan</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-current/10">
+                            {enrichedLoans
+                              .filter((l) => l.effectiveStatus !== 'Dipulangkan')
+                              .map((loan) => (
+                                <tr key={loan.id}>
+                                  <td className="p-3 font-mono">{loan.copyId}</td>
+                                  <td className="p-3 font-bold">{loan.bookTitle}</td>
+                                  <td className="p-3">{loan.patronName}</td>
+                                  <td className="p-3">{loan.dueDate}</td>
+                                  <td className="p-3">{loan.effectiveStatus}</td>
+                                  <td className="p-3 text-right">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleCheckin(loan.copyId, false)}
+                                      className="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-500 font-bold"
+                                    >
+                                      Pulangkan
+                                    </button>
+                                  </td>
+                                </tr>
+                              ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {activeTab === 'history' && (
+                  <div className={`border rounded-3xl overflow-hidden backdrop-blur-2xl ${glassCard}`}>
+                    <div className="p-4 border-b border-current/10">
+                      <h3 className="font-extrabold text-sm">Sejarah Transaksi Sirkulasi Lengkap</h3>
+                    </div>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-xs">
+                        <thead className="border-b border-current/10 opacity-75">
+                          <tr>
+                            <th className="p-3">ID</th>
+                            <th className="p-3">Kod Bar</th>
+                            <th className="p-3">Judul Buku</th>
+                            <th className="p-3">Peminjam</th>
+                            <th className="p-3">Pinjam</th>
+                            <th className="p-3">Pulang</th>
+                            <th className="p-3">Status</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-current/10">
+                          {enrichedLoans.map((l) => (
+                            <tr key={l.id}>
+                              <td className="p-3 font-mono">{l.id}</td>
+                              <td className="p-3 font-mono">{l.copyId}</td>
+                              <td className="p-3 font-bold">{l.bookTitle}</td>
+                              <td className="p-3">{l.patronName}</td>
+                              <td className="p-3">{l.issueDate}</td>
+                              <td className="p-3">{l.returnDate || l.dueDate}</td>
+                              <td className="p-3">{l.effectiveStatus}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+
+                {activeTab === 'inventory' && (
+                  <div className="space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <h3 className="font-extrabold text-base">Katalog Buku & Inventori</h3>
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCsvImportText('');
+                            setActiveModal('importBooks');
+                          }}
+                          className={`flex items-center gap-1.5 px-4 py-2 rounded-xl border font-bold text-xs ${glassCard}`}
+                        >
+                          <Icon name="upload" className="w-4 h-4 text-amber-500" />
+                          <span>Import Buku (CSV)</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setActiveModal('addBook')}
+                          className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-xs"
+                        >
+                          <Icon name="plus" className="w-4 h-4" />
+                          <span>Tambah Judul Buku</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-3">
+                      {state.books.map((book) => {
+                        const copies = state.copies.filter((c) => c.bookId === book.id);
+                        return (
+                          <div key={book.id} className={`border rounded-2xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 backdrop-blur-2xl ${glassCard}`}>
+                            <div>
+                              <span className="text-[11px] font-mono text-amber-500 font-bold">
+                                {book.dewey} • ISBN: {book.isbn}
+                              </span>
+                              <h4 className="font-extrabold text-sm mt-1">{book.title}</h4>
+                              <p className="text-xs opacity-75">
+                                {book.author} • {book.category}
+                              </p>
+                              <div className="flex flex-wrap gap-1.5 mt-2">
+                                {copies.map((c) => (
+                                  <span
+                                    key={c.id}
+                                    className="text-[11px] font-mono px-2 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-500 border border-emerald-500/30"
+                                  >
+                                    {c.id}: {c.status}
+                                  </span>
+                                ))}
+                              </div>
+                            </div>
+                            <div className="flex flex-wrap gap-2">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const newCopy = {
+                                    id: `BC-${Math.floor(10000 + Math.random() * 90000)}`,
+                                    bookId: book.id,
+                                    location: `Rak Umum • ${book.dewey}`,
+                                    status: 'Tersedia',
+                                    heldForPatronId: null
+                                  };
+                                  setState((prev) => ({ ...prev, copies: [...prev.copies, newCopy] }));
+                                  notify(`Naskhah ${newCopy.id} ditambah.`);
+                                }}
+                                className={`px-3 py-1.5 rounded-xl border text-xs font-bold ${glassSubCard}`}
+                              >
+                                + Naskhah
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelectedBookId(book.id);
+                                  setActiveModal('editBook');
+                                }}
+                                className="px-3 py-1.5 rounded-xl bg-sky-500/20 text-sky-500 text-xs font-bold"
+                              >
+                                Sunting
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setState((prev) => ({
+                                    ...prev,
+                                    books: prev.books.filter((b) => b.id !== book.id),
+                                    copies: prev.copies.filter((c) => c.bookId !== book.id)
+                                  }));
+                                  notify('Buku dipadam.');
+                                }}
+                                className="px-3 py-1.5 rounded-xl bg-rose-500/20 text-rose-500 text-xs font-bold"
+                              >
+                                Buang
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {activeTab === 'members' && (
+                  <div className="space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <h3 className="font-extrabold text-base">Direktori Pelajar, Guru & Ahli</h3>
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCsvImportText('');
+                            setActiveModal('importMembers');
+                          }}
+                          className={`flex items-center gap-1.5 px-4 py-2 rounded-xl border font-bold text-xs ${glassCard}`}
+                        >
+                          <Icon name="upload" className="w-4 h-4 text-amber-500" />
+                          <span>Import Ahli (CSV)</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setActiveModal('addMember')}
+                          className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-xs"
+                        >
+                          <Icon name="plus" className="w-4 h-4" />
+                          <span>Daftar Ahli Baharu</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className={`border rounded-3xl overflow-x-auto backdrop-blur-2xl ${glassCard}`}>
+                      <table className="w-full text-left text-xs">
+                        <thead className="border-b border-current/10 opacity-75">
+                          <tr>
+                            <th className="p-3.5">No. Kad</th>
+                            <th className="p-3.5">No. IC (Tanpa Sempang)</th>
+                            <th className="p-3.5">Nama & Emel DELIMa</th>
+                            <th className="p-3.5">Kategori</th>
+                            <th className="p-3.5">Status</th>
+                            <th className="p-3.5 text-right">Tindakan</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-current/10">
+                          {state.members.map((m) => (
+                            <tr key={m.id}>
+                              <td className="p-3.5 font-mono font-bold text-amber-500">{m.id}</td>
+                              <td className="p-3.5 font-mono">{m.identityNumber}</td>
+                              <td className="p-3.5">
+                                <p className="font-bold">{m.name}</p>
+                                <p className="text-[11px] font-mono text-sky-500">{m.email || '-'}</p>
+                              </td>
+                              <td className="p-3.5">{m.tier}</td>
+                              <td className="p-3.5">{m.status}</td>
+                              <td className="p-3.5 text-right space-x-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedMemberId(m.id);
+                                    setActiveModal('editMember');
+                                  }}
+                                  className="px-2.5 py-1 rounded-lg bg-sky-500/20 text-sky-500 font-bold"
+                                >
+                                  Sunting
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setState((prev) => ({
+                                      ...prev,
+                                      members: prev.members.filter((x) => x.id !== m.id)
+                                    }));
+                                    notify('Rekod ahli dipadam.');
+                                  }}
+                                  className="px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-500 font-bold"
+                                >
+                                  Buang
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+
+                {activeTab === 'prefects' && (
+                  <div className="space-y-5">
+                    <div className={`border rounded-3xl p-5 space-y-4 backdrop-blur-2xl ${glassCard}`}>
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <h3 className="font-extrabold text-base">Rekod Pengawas Bertugas</h3>
+                          <p className="text-xs opacity-70">Masukkan nama pengawas bertugas dan kelas sahaja</p>
+                        </div>
+                        {(state.dutyPrefects || []).length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setState((prev) => ({ ...prev, dutyPrefects: [] }));
+                              notify('Semua rekod pengawas bertugas dikosongkan.');
+                            }}
+                            className="px-3 py-1.5 rounded-xl bg-rose-500/20 text-rose-500 text-xs font-bold"
+                          >
+                            Kosongkan Rekod
+                          </button>
+                        )}
+                      </div>
+
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          if (!prefectName.trim()) return;
+                          setState((prev) => ({
+                            ...prev,
+                            dutyPrefects: [
+                              ...(prev.dutyPrefects || []),
+                              {
+                                id: generateId('PRF'),
+                                name: prefectName.trim().toUpperCase(),
+                                className: prefectClass.trim().toUpperCase() || '-'
+                              }
+                            ]
+                          }));
+                          setPrefectName('');
+                          setPrefectClass('');
+                          notify('Rekod pengawas bertugas ditambah!');
+                        }}
+                        className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs"
+                      >
+                        <div>
+                          <label className="font-bold block mb-1">Nama Pengawas Bertugas *</label>
+                          <input
+                            type="text"
+                            required
+                            value={prefectName}
+                            onChange={(e) => setPrefectName(e.target.value)}
+                            placeholder="NAMA PENUH PENGAWAS"
+                            className={`w-full border rounded-xl px-3 py-2 uppercase ${glassInput}`}
+                          />
+                        </div>
+                        <div>
+                          <label className="font-bold block mb-1">Kelas *</label>
+                          <input
+                            type="text"
+                            required
+                            value={prefectClass}
+                            onChange={(e) => setPrefectClass(e.target.value)}
+                            placeholder="CTH: 4 IBNU SINA"
+                            className={`w-full border rounded-xl px-3 py-2 uppercase ${glassInput}`}
+                          />
+                        </div>
+                        <div className="flex flex-col justify-end">
+                          <button type="submit" className="w-full py-2 rounded-xl bg-amber-500 text-slate-950 font-extrabold">
+                            + Tambah Rekod
+                          </button>
+                        </div>
+                      </form>
+                    </div>
+
+                    <div className={`border rounded-3xl overflow-x-auto backdrop-blur-2xl ${glassCard}`}>
+                      <table className="w-full text-left text-xs">
+                        <thead className="border-b border-current/10 opacity-75">
+                          <tr>
+                            <th className="p-3.5 w-14">Bil.</th>
+                            <th className="p-3.5">Nama Pengawas Bertugas</th>
+                            <th className="p-3.5">Kelas</th>
+                            <th className="p-3.5 text-right">Tindakan</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-current/10">
+                          {(state.dutyPrefects || []).length === 0 ? (
+                            <tr>
+                              <td colSpan={4} className="p-8 text-center opacity-60">
+                                Tiada rekod pengawas bertugas.
+                              </td>
+                            </tr>
+                          ) : (
+                            state.dutyPrefects.map((p, idx) => (
+                              <tr key={p.id}>
+                                <td className="p-3.5 font-mono">{idx + 1}</td>
+                                <td className="p-3.5 font-bold">{p.name}</td>
+                                <td className="p-3.5 font-bold text-amber-500">{p.className}</td>
+                                <td className="p-3.5 text-right">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setState((prev) => ({
+                                        ...prev,
+                                        dutyPrefects: prev.dutyPrefects.filter((x) => x.id !== p.id)
+                                      }));
+                                      notify('Rekod dipadam.');
+                                    }}
+                                    className="px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-500 font-bold"
+                                  >
+                                    Padam
+                                  </button>
+                                </td>
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+
+                {activeTab === 'staffReports' && (
+                  <div className={`border rounded-3xl p-5 space-y-4 backdrop-blur-2xl ${glassCard}`}>
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <h3 className="font-extrabold text-base">Senarai Aduan & Laporan Murid</h3>
+                        <p className="text-xs opacity-70">Semak laporan daripada murid dan kemas kini status tindakan (disimpan ke Cloud)</p>
+                      </div>
+                      {(state.reports || []).length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setState((prev) => ({
+                              ...prev,
+                              reports: [],
+                              logs: [
+                                {
+                                  id: generateId('LOG'),
+                                  timestamp: prev.systemDate,
+                                  type: 'sistem',
+                                  message: `Semua rekod aduan murid dikosongkan oleh ${prev.currentUser.name}.`
+                                },
+                                ...prev.logs
+                              ]
+                            }));
+                            notify('Semua aduan murid berjaya dikosongkan!');
+                          }}
+                          className="px-3.5 py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-500 border border-rose-500/30 text-xs font-bold"
+                        >
+                          Kosongkan Semua Aduan
+                        </button>
+                      )}
+                    </div>
+
+                    {(state.reports || []).length === 0 ? (
+                      <p className="text-xs opacity-65 py-10 text-center">Tiada laporan atau aduan daripada murid buat masa ini.</p>
+                    ) : (
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {state.reports.map((rpt) => (
+                          <div key={rpt.id} className={`border rounded-2xl p-4 space-y-3 ${glassSubCard}`}>
+                            <div className="flex items-center justify-between">
+                              <span className="text-[11px] font-bold text-amber-500">
+                                {rpt.category} • {rpt.patronName}
+                              </span>
+                              <select
+                                value={rpt.status}
+                                onChange={(e) => handleUpdateReportStatus(rpt.id, e.target.value)}
+                                className={`border rounded-lg px-2 py-1 text-[11px] font-bold ${glassInput}`}
+                              >
+                                <option value="Baharu">Baharu</option>
+                                <option value="Dalam Tindakan">Dalam Tindakan</option>
+                                <option value="Selesai">Selesai</option>
+                              </select>
+                            </div>
+                            <h4 className="font-extrabold text-sm">{rpt.subject}</h4>
+                            <p className="text-xs opacity-85">{rpt.details}</p>
+                            <div>
+                              <label className="text-[11px] font-bold block mb-1">Catatan / Maklum Balas Staf:</label>
+                              <input
+                                type="text"
+                                defaultValue={rpt.staffNote || ''}
+                                onBlur={(e) => handleUpdateReportStatus(rpt.id, rpt.status, e.target.value)}
+                                placeholder="Taip maklum balas untuk dilihat oleh murid..."
+                                className={`w-full border rounded-xl px-3 py-1.5 text-xs ${glassInput}`}
+                              />
+                            </div>
+                            <p className="text-[10px] opacity-55 font-mono">{rpt.createdAt}</p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {activeTab === 'staffMessages' && (
+                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+                    <div className={`border rounded-3xl p-4 space-y-2 backdrop-blur-2xl ${glassCard}`}>
+                      <div className="flex items-center justify-between px-2 pb-2 border-b border-current/10">
+                        <h3 className="font-extrabold text-sm">
+                          Senarai Murid ({messageThreads.length})
+                        </h3>
+                        {(state.messages || []).length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedChatPatronId('');
+                              setState((prev) => ({
+                                ...prev,
+                                messages: [],
+                                logs: [
+                                  {
+                                    id: generateId('LOG'),
+                                    timestamp: prev.systemDate,
+                                    type: 'sistem',
+                                    message: `Semua rekod mesej murid dikosongkan oleh ${prev.currentUser.name}.`
+                                  },
+                                  ...prev.logs
+                                ]
+                              }));
+                              notify('Semua mesej murid berjaya dikosongkan!');
+                            }}
+                            className="px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-500 text-[11px] font-bold"
+                          >
+                            Kosongkan Semua
+                          </button>
+                        )}
+                      </div>
+                      {messageThreads.length === 0 ? (
+                        <p className="text-xs opacity-65 py-8 text-center">Tiada mesej daripada murid setakat ini.</p>
+                      ) : (
+                        messageThreads.map((th) => (
+                          <button
+                            key={th.patronId}
+                            type="button"
+                            onClick={() => {
+                              setSelectedChatPatronId(th.patronId);
+                              setState((prev) => ({
+                                ...prev,
+                                messages: (prev.messages || []).map((m) =>
+                                  m.patronId === th.patronId ? { ...m, readByStaff: true } : m
+                                )
+                              }));
+                            }}
+                            className={`w-full text-left p-3 rounded-2xl border transition-all flex items-center justify-between ${
+                              selectedChatPatronId === th.patronId
+                                ? 'bg-amber-500 text-slate-950 font-bold border-amber-400'
+                                : glassSubCard
+                            }`}
+                          >
+                            <div className="truncate pr-2">
+                              <p className="text-xs font-extrabold truncate">{th.patronName}</p>
+                              <p className="text-[11px] opacity-75 truncate">{th.lastMessage.text}</p>
+                            </div>
+                            {th.unread > 0 && (
+                              <span className="px-2 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-extrabold">
+                                {th.unread}
+                              </span>
+                            )}
+                          </button>
+                        ))
+                      )}
+                    </div>
+
+                    <div className={`lg:col-span-2 border rounded-3xl p-5 space-y-4 backdrop-blur-2xl ${glassCard}`}>
+                      <h3 className="font-extrabold text-sm">
+                        {selectedChatPatronId
+                          ? `Perbualan Bersama: ${messageThreads.find((x) => x.patronId === selectedChatPatronId)?.patronName || ''}`
+                          : 'Pilih Murid Di Sebelah Kiri Untuk Membaca & Membalas Mesej'}
+                      </h3>
+
+                      <div className={`border rounded-2xl p-4 h-72 overflow-y-auto space-y-3 ${glassSubCard}`}>
+                        {!selectedChatPatronId ? (
+                          <p className="text-xs opacity-60 text-center py-14">Tiada perbualan dipilih.</p>
+                        ) : (
+                          (state.messages || [])
+                            .filter((m) => m.patronId === selectedChatPatronId)
+                            .map((msg) => {
+                              const isStaffMsg = msg.senderRole === 'librarian';
+                              return (
+                                <div key={msg.id} className={`flex flex-col ${isStaffMsg ? 'items-end' : 'items-start'}`}>
+                                  <div
+                                    className={`max-w-[80%] rounded-2xl px-3.5 py-2.5 text-xs ${
+                                      isStaffMsg ? 'bg-amber-500 text-slate-950 font-semibold' : 'bg-sky-500/20 border border-sky-500/30'
+                                    }`}
+                                  >
+                                    <p className="text-[10px] font-extrabold opacity-75 mb-0.5">{msg.senderName}</p>
+                                    <p>{msg.text}</p>
+                                  </div>
+                                  <span className="text-[10px] opacity-50 mt-1 font-mono">{msg.timestamp}</span>
+                                </div>
+                              );
+                            })
+                        )}
+                      </div>
+
+                      {selectedChatPatronId && (
+                        <form onSubmit={handleSendStaffReply} className="flex gap-2">
+                          <input
+                            type="text"
+                            required
+                            value={staffReplyText}
+                            onChange={(e) => setStaffReplyText(e.target.value)}
+                            placeholder="Taip balasan rasmi kepada murid..."
+                            className={`flex-1 border rounded-xl px-4 py-2.5 text-xs ${glassInput}`}
+                          />
+                          <button
+                            type="submit"
+                            className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs flex items-center gap-1.5"
+                          >
+                            <Icon name="send" className="w-3.5 h-3.5" />
+                            <span>Balas</span>
+                          </button>
+                        </form>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {activeTab === 'settings' && (
+                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const fd = new FormData(e.target);
+                        setState((prev) => ({
+                          ...prev,
+                          settings: {
+                            ...prev.settings,
+                            loanDurationDays: Math.max(1, Number(fd.get('loanDurationDays')) || 14),
+                            dailyFineRate: Math.max(0, Number(fd.get('dailyFineRate')) || 0.5),
+                            maxRenewals: Math.max(0, Number(fd.get('maxRenewals')) || 2),
+                            fineBlockThreshold: Math.max(1, Number(fd.get('fineBlockThreshold')) || 10),
+                            studentMaxLimit: Math.max(1, Number(fd.get('studentMaxLimit')) || 5),
+                            teacherMaxLimit: Math.max(1, Number(fd.get('teacherMaxLimit')) || 10),
+                            systemClosed: fd.get('systemClosed') === 'closed',
+                            closedReasonType: String(fd.get('closedReasonType') || 'Kemaskini Sistem'),
+                            closedCustomReason: String(fd.get('closedCustomReason') || '').trim(),
+                            announcementEnabled: fd.get('announcementEnabled') === 'on',
+                            announcementText: String(fd.get('announcementText') || '').trim(),
+                            announcementStyle: String(fd.get('announcementStyle') || 'amber')
+                          }
+                        }));
+                        notify('Tetapan sistem & banner pengumuman disimpan ke Cloud!');
+                      }}
+                      className={`lg:col-span-2 border rounded-3xl p-5 space-y-5 text-xs backdrop-blur-2xl ${glassCard}`}
+                    >
+                      <h3 className="font-extrabold text-base">Tetapan Sistem, Penutupan Portal & Banner Pengumuman</h3>
+
+                      <div className={`p-4 rounded-2xl border space-y-3 ${glassSubCard}`}>
+                        <div className="flex items-center justify-between">
+                          <p className="font-extrabold text-amber-500 flex items-center gap-1.5">
+                            <Icon name="megaphone" className="w-4 h-4" />
+                            <span>Banner Pengumuman Portal</span>
+                          </p>
+                          <label className="flex items-center gap-2 cursor-pointer font-bold">
+                            <input
+                              type="checkbox"
+                              name="announcementEnabled"
+                              defaultChecked={state.settings?.announcementEnabled}
+                            />
+                            <span>Aktifkan Banner</span>
+                          </label>
+                        </div>
+                        <div>
+                          <label className="font-bold block mb-1">Teks Pengumuman</label>
+                          <input
+                            type="text"
+                            name="announcementText"
+                            defaultValue={state.settings?.announcementText || ''}
+                            placeholder="Masukkan teks pengumuman yang akan dipaparkan di portal..."
+                            className={`w-full border rounded-xl px-3 py-2 ${glassInput}`}
+                          />
+                        </div>
+                        <div>
+                          <label className="font-bold block mb-1">Gaya Warna Banner</label>
+                          <select
+                            name="announcementStyle"
+                            defaultValue={state.settings?.announcementStyle || 'amber'}
+                            className={`w-full border rounded-xl px-3 py-2 ${glassInput}`}
+                          >
+                            <option value="amber">Ceria Kuning & Jingga</option>
+                            <option value="sky">Info Biru Langit</option>
+                            <option value="emerald">Segar Hijau Zamrud</option>
+                            <option value="rose">Penting Merah Jambu</option>
+                          </select>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div>
+                          <label className="font-bold block mb-1">Tempoh Pinjaman (Hari)</label>
+                          <input type="number" name="loanDurationDays" defaultValue={activeSettings.loanDurationDays} className={`w-full border rounded-xl px-3 py-2 ${glassInput}`} />
+                        </div>
+                        <div>
+                          <label className="font-bold block mb-1">Kadar Denda Harian (RM)</label>
+                          <input type="number" step="0.10" name="dailyFineRate" defaultValue={activeSettings.dailyFineRate.toFixed(2)} className={`w-full border rounded-xl px-3 py-2 ${glassInput}`} />
+                        </div>
+                        <div>
+                          <label className="font-bold block mb-1">Had Pembaharuan</label>
+                          <input type="number" name="maxRenewals" defaultValue={activeSettings.maxRenewals} className={`w-full border rounded-xl px-3 py-2 ${glassInput}`} />
+                        </div>
+                        <div>
+                          <label className="font-bold block mb-1">Had Sekatan Denda (RM)</label>
+                          <input type="number" name="fineBlockThreshold" defaultValue={activeSettings.fineBlockThreshold.toFixed(2)} className={`w-full border rounded-xl px-3 py-2 ${glassInput}`} />
+                        </div>
+                        <div>
+                          <label className="font-bold block mb-1">Had Pinjaman Pelajar</label>
+                          <input type="number" name="studentMaxLimit" defaultValue={activeSettings.studentMaxLimit} className={`w-full border rounded-xl px-3 py-2 ${glassInput}`} />
+                        </div>
+                        <div>
+                          <label className="font-bold block mb-1">Had Pinjaman Guru</label>
+                          <input type="number" name="teacherMaxLimit" defaultValue={activeSettings.teacherMaxLimit} className={`w-full border rounded-xl px-3 py-2 ${glassInput}`} />
+                        </div>
+                      </div>
+
+                      <div className={`p-4 rounded-2xl border space-y-3 ${glassSubCard}`}>
+                        <p className="font-extrabold text-amber-500">Status Operasi & Penutupan Sistem</p>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div>
+                            <label className="font-bold block mb-1">Status Sistem</label>
+                            <select
+                              name="systemClosed"
+                              defaultValue={state.settings?.systemClosed ? 'closed' : 'open'}
+                              className={`w-full border rounded-xl px-3 py-2 ${glassInput}`}
+                            >
+                              <option value="open">Dibuka (Operasi Normal)</option>
+                              <option value="closed">Ditutup Sementara (Sekat Pelajar/Guru)</option>
+                            </select>
+                          </div>
+                          <div>
+                            <label className="font-bold block mb-1">Sebab Penutupan</label>
+                            <select
+                              name="closedReasonType"
+                              defaultValue={state.settings?.closedReasonType || 'Kemaskini Sistem'}
+                              className={`w-full border rounded-xl px-3 py-2 ${glassInput}`}
+                            >
+                              <option value="Kemaskini Sistem">Kemaskini Sistem</option>
+                              <option value="Ditutup Sementara">Ditutup Sementara</option>
+                              <option value="Lain-lain Sebab">Lain-lain Sebab</option>
+                            </select>
+                          </div>
+                        </div>
+                        <div>
+                          <label className="font-bold block mb-1">Sebab Lain (Jika berkaitan)</label>
+                          <input
+                            type="text"
+                            name="closedCustomReason"
+                            defaultValue={state.settings?.closedCustomReason || ''}
+                            placeholder="Contoh: Audit stok tahunan pusat sumber"
+                            className={`w-full border rounded-xl px-3 py-2 ${glassInput}`}
+                          />
+                        </div>
+                      </div>
+
+                      <button type="submit" className="px-5 py-2.5 rounded-xl bg-amber-500 text-slate-950 font-extrabold">
+                        Simpan Tetapan Sistem
+                      </button>
+                    </form>
+
+                    <div className={`border rounded-3xl p-5 space-y-4 h-fit backdrop-blur-2xl ${glassCard}`}>
+                      <div className="flex items-center gap-2.5">
+                        <Icon name="fingerprint" className="w-5 h-5 text-amber-500" />
+                        <div>
+                          <h3 className="font-extrabold text-sm">Passkey Staf</h3>
+                          <p className="text-xs opacity-70">Log masuk pantas menggunakan PIN peranti</p>
+                        </div>
+                      </div>
+                      {getAllPasskeys().some(
+                        (pk) => pk.role === 'librarian' && pk.identityNumber === state.currentUser.identityNumber
+                      ) ? (
+                        <button
+                          type="button"
+                          onClick={() => removePasskeyRecord('librarian', state.currentUser.identityNumber)}
+                          className="w-full py-2 rounded-xl bg-rose-500/20 text-rose-500 font-bold text-xs"
+                        >
+                          Padam Passkey Staf
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={handleRegisterPasskey}
+                          className="w-full py-2.5 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-xs"
+                        >
+                          Daftar Passkey Staf
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {activeTab === 'logs' && (
+                  <div className={`border rounded-3xl p-5 space-y-3 backdrop-blur-2xl ${glassCard}`}>
+                    <h3 className="font-extrabold text-sm">Log Audit & Aktiviti Sistem</h3>
+                    <div className="space-y-2 max-h-[420px] overflow-y-auto">
+                      {(state.logs || []).map((log) => (
+                        <div key={log.id} className={`p-3 rounded-xl border flex items-center justify-between gap-4 text-xs ${glassSubCard}`}>
+                          <span>
+                            <strong className="uppercase text-amber-500 mr-2">[{log.type}]</strong>
+                            {log.message}
+                          </span>
+                          <span className="font-mono text-[11px] opacity-60 shrink-0">{log.timestamp}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </main>
+
+          <footer className="mt-10 py-4 px-4 text-center text-[11px] opacity-60">{t.footerCopyright}</footer>
+
+          {/* MODAL-MODAL PENGURUSAN */}
+          {activeModal === 'addBook' && (
+            <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-md flex items-center justify-center p-4">
+              <div className={`border rounded-3xl max-w-lg w-full p-6 space-y-4 backdrop-blur-2xl ${glassCard}`}>
+                <div className="flex items-center justify-between">
+                  <h3 className="font-extrabold text-base">Tambah Judul Buku Baharu</h3>
+                  <button type="button" onClick={() => setActiveModal(null)}>
+                    <Icon name="x" className="w-5 h-5" />
+                  </button>
+                </div>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const fd = new FormData(e.target);
+                    const title = String(fd.get('title') || '').trim().toUpperCase();
+                    const author = String(fd.get('author') || '').trim().toUpperCase();
+                    const isbn = String(fd.get('isbn') || `978${Math.floor(100000000 + Math.random() * 900000000)}`).trim();
+                    const category = String(fd.get('category') || 'Umum').trim();
+                    const dewey = String(fd.get('dewey') || '000.00').trim();
+                    const copiesCount = Math.max(1, Number(fd.get('copiesCount')) || 1);
+                    const summary = String(fd.get('summary') || '').trim();
+                    const newBookId = generateId('BK');
+                    const newCopies = Array.from({ length: copiesCount }).map((_, i) => ({
+                      id: `BC-${Math.floor(10000 + Math.random() * 90000)}-${i + 1}`,
+                      bookId: newBookId,
+                      location: `Rak ${category} • ${dewey}`,
+                      status: 'Tersedia',
+                      heldForPatronId: null
+                    }));
+                    setState((prev) => ({
+                      ...prev,
+                      books: [
+                        {
+                          id: newBookId,
+                          title,
+                          author,
+                          isbn,
+                          category,
+                          year: new Date().getFullYear(),
+                          dewey,
+                          isReference: fd.get('isReference') === 'on',
+                          summary
+                        },
+                        ...prev.books
+                      ],
+                      copies: [...prev.copies, ...newCopies]
+                    }));
+                    setActiveModal(null);
+                    notify(`"${title}" berjaya ditambah!`);
+                  }}
+                  className="space-y-3 text-xs"
+                >
+                  <input name="title" required placeholder="Tajuk Buku *" className={`w-full border rounded-xl px-3 py-2 uppercase ${glassInput}`} />
+                  <input name="author" required placeholder="Pengarang *" className={`w-full border rounded-xl px-3 py-2 uppercase ${glassInput}`} />
+                  <div className="grid grid-cols-3 gap-2">
+                    <input name="isbn" placeholder="ISBN" className={`border rounded-xl px-3 py-2 ${glassInput}`} />
+                    <input name="category" defaultValue="Umum" placeholder="Kategori" className={`border rounded-xl px-3 py-2 ${glassInput}`} />
+                    <input name="dewey" defaultValue="000.00" placeholder="Dewey" className={`border rounded-xl px-3 py-2 ${glassInput}`} />
+                  </div>
+                  <input type="number" name="copiesCount" min={1} defaultValue={1} className={`w-full border rounded-xl px-3 py-2 ${glassInput}`} />
+                  <textarea name="summary" rows={2} placeholder="Sinopsis ringkas" className={`w-full border rounded-xl px-3 py-2 ${glassInput}`} />
+                  <button type="submit" className="w-full py-2.5 rounded-xl bg-amber-500 text-slate-950 font-extrabold">
+                    Simpan Buku
+                  </button>
+                </form>
+              </div>
+            </div>
+          )}
+
+          {activeModal === 'editBook' && (
+            <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-md flex items-center justify-center p-4">
+              {(() => {
+                const book = state.books.find((b) => b.id === selectedBookId);
+                if (!book) return null;
+                return (
+                  <div className={`border rounded-3xl max-w-lg w-full p-6 space-y-4 backdrop-blur-2xl ${glassCard}`}>
+                    <div className="flex items-center justify-between">
+                      <h3 className="font-extrabold text-base">Sunting Maklumat Buku</h3>
+                      <button type="button" onClick={() => setActiveModal(null)}>
+                        <Icon name="x" className="w-5 h-5" />
+                      </button>
+                    </div>
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const fd = new FormData(e.target);
+                        setState((prev) => ({
+                          ...prev,
+                          books: prev.books.map((b) =>
+                            b.id === book.id
+                              ? {
+                                  ...b,
+                                  title: String(fd.get('title') || b.title).trim().toUpperCase(),
+                                  author: String(fd.get('author') || b.author).trim().toUpperCase(),
+                                  category: String(fd.get('category') || b.category).trim(),
+                                  dewey: String(fd.get('dewey') || b.dewey).trim(),
+                                  summary: String(fd.get('summary') || '').trim()
+                                }
+                              : b
+                          )
+                        }));
+                        setActiveModal(null);
+                        notify('Maklumat buku dikemas kini!');
+                      }}
+                      className="space-y-3 text-xs"
+                    >
+                      <input name="title" required defaultValue={book.title} className={`w-full border rounded-xl px-3 py-2 uppercase ${glassInput}`} />
+                      <input name="author" required defaultValue={book.author} className={`w-full border rounded-xl px-3 py-2 uppercase ${glassInput}`} />
+                      <div className="grid grid-cols-2 gap-2">
+                        <input name="category" defaultValue={book.category} className={`border rounded-xl px-3 py-2 ${glassInput}`} />
+                        <input name="dewey" defaultValue={book.dewey} className={`border rounded-xl px-3 py-2 ${glassInput}`} />
+                      </div>
+                      <textarea name="summary" rows={2} defaultValue={book.summary} className={`w-full border rounded-xl px-3 py-2 ${glassInput}`} />
+                      <button type="submit" className="w-full py-2.5 rounded-xl bg-amber-500 text-slate-950 font-extrabold">
+                        Simpan Perubahan
+                      </button>
+                    </form>
+                  </div>
+                );
+              })()}
+            </div>
+          )}
+
+          {activeModal === 'addMember' && (
+            <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-md flex items-center justify-center p-4">
+              <div className={`border rounded-3xl max-w-md w-full p-6 space-y-4 backdrop-blur-2xl ${glassCard}`}>
+                <div className="flex items-center justify-between">
+                  <h3 className="font-extrabold text-base">Daftar Ahli Baharu</h3>
+                  <button type="button" onClick={() => setActiveModal(null)}>
+                    <Icon name="x" className="w-5 h-5" />
+                  </button>
+                </div>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const fd = new FormData(e.target);
+                    const name = String(fd.get('name') || '').trim().toUpperCase();
+                    const ic = sanitizeIcNumber(fd.get('identityNumber'));
+                    const email = String(fd.get('email') || '').trim().toLowerCase();
+                    const tier = String(fd.get('tier') || 'Pelajar');
+                    if (!name || ic.length < 6) return;
+                    setState((prev) => ({
+                      ...prev,
+                      members: [
+                        ...prev.members,
+                        {
+                          id: generate4DigitMemberId(prev.members),
+                          identityNumber: ic,
+                          name,
+                          email,
+                          tier,
+                          maxLimit: tier === 'Guru' ? activeSettings.teacherMaxLimit : activeSettings.studentMaxLimit,
+                          status: 'Aktif',
+                          fineBalance: 0,
+                          joinedDate: prev.systemDate
+                        }
+                      ]
+                    }));
+                    setActiveModal(null);
+                    notify(`Ahli ${name} berjaya didaftarkan!`);
+                  }}
+                  className="space-y-3 text-xs"
+                >
+                  <input name="name" required placeholder="Nama Penuh *" className={`w-full border rounded-xl px-3 py-2 uppercase ${glassInput}`} />
+                  <input name="identityNumber" required placeholder="No. Kad Pengenalan (Tanpa Sempang) *" className={`w-full border rounded-xl px-3 py-2 font-mono ${glassInput}`} />
+                  <input type="email" name="email" required placeholder="Emel DELIMa *" className={`w-full border rounded-xl px-3 py-2 ${glassInput}`} />
+                  <select name="tier" className={`w-full border rounded-xl px-3 py-2 ${glassInput}`}>
+                    <option value="Pelajar">Pelajar</option>
+                    <option value="Guru">Guru</option>
+                  </select>
+                  <button type="submit" className="w-full py-2.5 rounded-xl bg-amber-500 text-slate-950 font-extrabold">
+                    Daftar Ahli
+                  </button>
+                </form>
+              </div>
+            </div>
+          )}
+
+          {activeModal === 'editMember' && (
+            <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-md flex items-center justify-center p-4">
+              {(() => {
+                const member = state.members.find((m) => m.id === selectedMemberId);
+                if (!member) return null;
+                return (
+                  <div className={`border rounded-3xl max-w-md w-full p-6 space-y-4 backdrop-blur-2xl ${glassCard}`}>
+                    <div className="flex items-center justify-between">
+                      <h3 className="font-extrabold text-base">Sunting Maklumat Ahli</h3>
+                      <button type="button" onClick={() => setActiveModal(null)}>
+                        <Icon name="x" className="w-5 h-5" />
+                      </button>
+                    </div>
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const fd = new FormData(e.target);
+                        setState((prev) => ({
+                          ...prev,
+                          members: prev.members.map((m) =>
+                            m.id === member.id
+                              ? {
+                                  ...m,
+                                  name: String(fd.get('name') || m.name).trim().toUpperCase(),
+                                  identityNumber: sanitizeIcNumber(fd.get('identityNumber')) || m.identityNumber,
+                                  email: String(fd.get('email') || '').trim().toLowerCase(),
+                                  tier: String(fd.get('tier') || m.tier),
+                                  status: String(fd.get('status') || m.status)
+                                }
+                              : m
+                          )
+                        }));
+                        setActiveModal(null);
+                        notify('Maklumat ahli dikemas kini!');
+                      }}
+                      className="space-y-3 text-xs"
+                    >
+                      <input name="name" required defaultValue={member.name} className={`w-full border rounded-xl px-3 py-2 uppercase ${glassInput}`} />
+                      <input name="identityNumber" required defaultValue={member.identityNumber} className={`w-full border rounded-xl px-3 py-2 font-mono ${glassInput}`} />
+                      <input type="email" name="email" defaultValue={member.email} className={`w-full border rounded-xl px-3 py-2 ${glassInput}`} />
+                      <div className="grid grid-cols-2 gap-2">
+                        <select name="tier" defaultValue={member.tier} className={`border rounded-xl px-3 py-2 ${glassInput}`}>
+                          <option value="Pelajar">Pelajar</option>
+                          <option value="Guru">Guru</option>
+                        </select>
+                        <select name="status" defaultValue={member.status} className={`border rounded-xl px-3 py-2 ${glassInput}`}>
+                          <option value="Aktif">Aktif</option>
+                          <option value="Digantung">Digantung</option>
+                        </select>
+                      </div>
+                      <button type="submit" className="w-full py-2.5 rounded-xl bg-amber-500 text-slate-950 font-extrabold">
+                        Simpan Perubahan
+                      </button>
+                    </form>
+                  </div>
+                );
+              })()}
+            </div>
+          )}
+
+          {(activeModal === 'importBooks' || activeModal === 'importMembers') && (
+            <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-md flex items-center justify-center p-4">
+              <div className={`border rounded-3xl max-w-xl w-full p-6 space-y-4 backdrop-blur-2xl ${glassCard}`}>
+                <div className="flex items-center justify-between">
+                  <h3 className="font-extrabold text-base">
+                    {activeModal === 'importBooks' ? 'Import Buku Secara Pukal (CSV)' : 'Import Ahli Secara Pukal (CSV)'}
+                  </h3>
+                  <button type="button" onClick={() => setActiveModal(null)}>
+                    <Icon name="x" className="w-5 h-5" />
+                  </button>
+                </div>
+                <textarea
+                  rows={6}
+                  value={csvImportText}
+                  onChange={(e) => setCsvImportText(e.target.value)}
+                  placeholder={
+                    activeModal === 'importBooks'
+                      ? 'Tajuk,Pengarang,ISBN,Kategori,Dewey,Bilangan Naskhah\nSEJARAH ISLAM,DR. YUSUF,978967001,Sejarah,297.09,2'
+                      : 'Nama Penuh,No Kad Pengenalan,Emel DELIMa,Kategori\nAHMAD DANISH,080412110123,m-080412@moe-dl.edu.my,Pelajar'
+                  }
+                  className={`w-full border rounded-xl p-3 text-xs font-mono ${glassInput}`}
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const lines = csvImportText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+                    if (activeModal === 'importBooks') {
+                      const newBooks = [];
+                      const newCopies = [];
+                      lines.forEach((line, idx) => {
+                        const cols = line.split(',').map((c) => c.trim());
+                        if (idx === 0 && cols[0].toLowerCase().includes('tajuk')) return;
+                        if (cols.length < 2) return;
+                        const id = `BK-${Math.floor(1000 + Math.random() * 9000)}-${idx}`;
+                        newBooks.push({
+                          id,
+                          title: cols[0].toUpperCase(),
+                          author: cols[1].toUpperCase(),
+                          isbn: cols[2] || '978967000000',
+                          category: cols[3] || 'Umum',
+                          year: new Date().getFullYear(),
+                          dewey: cols[4] || '000.00',
+                          isReference: false,
+                          summary: 'Diimport melalui CSV.'
+                        });
+                        const count = Math.max(1, parseInt(cols[5], 10) || 1);
+                        for (let i = 0; i < count; i++) {
+                          newCopies.push({
+                            id: `BC-${Math.floor(10000 + Math.random() * 90000)}-${i + 1}`,
+                            bookId: id,
+                            location: `Rak ${cols[3] || 'Umum'}`,
+                            status: 'Tersedia',
+                            heldForPatronId: null
+                          });
+                        }
+                      });
+                      setState((prev) => ({
+                        ...prev,
+                        books: [...newBooks, ...prev.books],
+                        copies: [...prev.copies, ...newCopies]
+                      }));
+                      notify(`${newBooks.length} judul buku diimport!`);
+                    } else {
+                      const newMembers = [];
+                      lines.forEach((line, idx) => {
+                        const cols = line.split(',').map((c) => c.trim());
+                        if (idx === 0 && cols[0].toLowerCase().includes('nama')) return;
+                        if (cols.length < 2) return;
+                        const ic = sanitizeIcNumber(cols[1]);
+                        if (!ic) return;
+                        newMembers.push({
+                          id: generate4DigitMemberId([...state.members, ...newMembers]),
+                          identityNumber: ic,
+                          name: cols[0].toUpperCase(),
+                          email: (cols[2] || '').toLowerCase(),
+                          tier: cols[3] === 'Guru' ? 'Guru' : 'Pelajar',
+                          maxLimit: cols[3] === 'Guru' ? activeSettings.teacherMaxLimit : activeSettings.studentMaxLimit,
+                          status: 'Aktif',
+                          fineBalance: 0,
+                          joinedDate: state.systemDate
+                        });
+                      });
+                      setState((prev) => ({
+                        ...prev,
+                        members: [...prev.members, ...newMembers]
+                      }));
+                      notify(`${newMembers.length} ahli baharu diimport!`);
+                    }
+                    setActiveModal(null);
+                  }}
+                  className="w-full py-2.5 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-xs"
+                >
+                  Proses Import CSV
+                </button>
+              </div>
+            </div>
+          )}
+
+          {activeModal === 'passkeyPin' && (
+            <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-md flex items-center justify-center p-4">
+              <div className={`border rounded-3xl max-w-sm w-full p-6 space-y-4 backdrop-blur-2xl ${glassCard}`}>
+                <div className="flex items-center justify-between">
+                  <h3 className="font-extrabold text-base">Tetapkan PIN Passkey</h3>
+                  <button type="button" onClick={() => setActiveModal(null)}>
+                    <Icon name="x" className="w-5 h-5" />
+                  </button>
+                </div>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (passkeyPendingAction?.type === 'register' && passkeyPinInput.length >= 4) {
+                      savePasskeyRecord({
+                        role: passkeyPendingAction.user.role,
+                        identityNumber: passkeyPendingAction.user.identityNumber,
+                        name: passkeyPendingAction.user.name,
+                        pin: passkeyPinInput,
+                        createdAt: state.systemDate
+                      });
+                      setActiveModal(null);
+                      notify('PIN Passkey berjaya didaftarkan!');
+                    }
+                  }}
+                  className="space-y-3 text-xs"
+                >
+                  <p className="opacity-75">Masukkan 4 hingga 6 digit PIN keselamatan Passkey:</p>
+                  <input
+                    type="password"
+                    inputMode="numeric"
+                    minLength={4}
+                    maxLength={6}
+                    required
+                    value={passkeyPinInput}
+                    onChange={(e) => setPasskeyPinInput(sanitizeIcNumber(e.target.value))}
+                    placeholder="••••"
+                    className={`w-full border rounded-xl px-4 py-3 text-center text-lg font-mono tracking-widest ${glassInput}`}
+                  />
+                  <button type="submit" className="w-full py-2.5 rounded-xl bg-amber-500 text-slate-950 font-extrabold">
+                    Simpan Passkey
+                  </button>
+                </form>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    window.onload = function () {
+      const root = ReactDOM.createRoot(document.getElementById('root'));
+      root.render(<App />);
+    };
+  </script>
+</body>
+</html>
